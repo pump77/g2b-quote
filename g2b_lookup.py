@@ -20,15 +20,15 @@ _EMPTY_KEYS = (
 ).split()
 
 
-def _body(number):
+def _body(number, select="itemIdnfNo", per_page=10):
     vo = {k: "" for k in _EMPTY_KEYS}
     vo.update({
         "target": "계300001,계300002,계309999",
-        "selectValue": "itemIdnfNo",
+        "selectValue": select,
         "searchKeyword": number,
         "prchsMthdSeCd": "본010001",
         "sortCndt": "SRCH_UPRC_ASC",
-        "recordCountPerPage": "10",
+        "recordCountPerPage": str(per_page),
         "currentPage": 1,
         "srchSeCd": "검030006",
         "rdoIndex": 1,
@@ -38,20 +38,20 @@ def _body(number):
     return json.dumps({"searchVO": vo}, ensure_ascii=False).encode("utf-8")
 
 
-def _post(number, timeout=20, tries=3):
+def _post(number, timeout=20, tries=3, select="itemIdnfNo", per_page=10):
     """나라장터가 가끔 연결을 끊으므로 몇 번 다시 시도한다."""
     import time
     for i in range(tries):
         try:
-            return _post_once(number, timeout)
+            return _post_once(number, timeout, select, per_page)
         except Exception:
             if i == tries - 1:
                 raise
             time.sleep(1 + i)
 
 
-def _post_once(number, timeout=20):
-    req = urllib.request.Request(SEARCH_URL, data=_body(number), method="POST", headers={
+def _post_once(number, timeout=20, select="itemIdnfNo", per_page=10):
+    req = urllib.request.Request(SEARCH_URL, data=_body(number, select, per_page), method="POST", headers={
         "Content-Type": "application/json; charset=UTF-8",
         "Accept": "application/json",
         "User-Agent": UA,
@@ -71,7 +71,17 @@ def lookup(number):
     rows = [r for r in (data.get("rsltList") or []) if str(r.get("itemIdnfNo")) == number]
     if not rows:
         return None
-    r = rows[0]
+    return _parse(rows[0])
+
+
+def search(keyword, per_page=30, tries=5):
+    """낱말(모델명·이름 등)로 나라장터 쇼핑몰을 검색해 품목 dict 목록을 돌려준다."""
+    data = _post(keyword, tries=tries, select="", per_page=per_page)
+    return [_parse(r) for r in (data.get("rsltList") or []) if r.get("itemIdnfNo")]
+
+
+def _parse(r):
+    number = str(r.get("itemIdnfNo"))
     full = html.unescape(r.get("itemIdnfNm") or "")
     parts = [p.strip() for p in full.split(",")]
     spec = ""

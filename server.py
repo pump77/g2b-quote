@@ -18,6 +18,7 @@ from urllib.parse import parse_qs, quote, urlparse
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
+import bom_match  # noqa: E402
 import g2b_lookup  # noqa: E402
 import quote_excel  # noqa: E402
 
@@ -92,7 +93,7 @@ def clean_items(raw_items):
             "name": str(it.get("name") or "")[:200], "model": str(it.get("model") or "")[:200],
             "spec": str(it.get("spec") or "")[:200], "qty": _int(it.get("qty")),
             "unit": str(it.get("unit") or "EA")[:20], "price": _int(it.get("price")), "number": number,
-            "note": str(it.get("note") or "")[:200],
+            "note": str(it.get("note") or "")[:200], "img": img_key(it.get("img")) or number,
         })
     return items
 
@@ -101,7 +102,15 @@ def clean_info(raw):
     return {str(k)[:30]: str(v or "")[:300] for k, v in (raw or {}).items()}
 
 
+def img_key(v):
+    """사진 이름: 나라장터는 식별번호, 제조사 사진은 'f-ch4300' 같은 글자."""
+    return "".join(ch for ch in str(v or "").lower() if ch.isascii() and (ch.isalnum() or ch == "-"))[:48]
+
+
 def find_image(number):
+    number = img_key(number)
+    if not number:
+        return None
     for ext in (".jpg", ".jpeg", ".png", ".gif"):
         p = os.path.join(IMG_DIR, number + ext)
         if os.path.exists(p) and os.path.getsize(p) > 0:
@@ -111,8 +120,18 @@ def find_image(number):
 
 def ensure_image(number):
     """사진이 서버에 없으면 나라장터에서 다시 받아 둔다 (무료 서버는 잠들면 사진이 지워지므로)."""
+    number = img_key(number)
     if not number or find_image(number):
         return find_image(number) if number else None
+    if not number.isdigit():
+        try:
+            for site in bom_match.MAKERS:
+                for it in site.catalog():
+                    if "f-" + img_key(it["slug"]) == number:
+                        bom_match.download_maker_image({"image_key": number, "image_url": it["image_url"]}, IMG_DIR)
+        except Exception:
+            pass
+        return find_image(number)
     try:
         found = g2b_lookup.lookup(number)
         if found:
@@ -120,6 +139,63 @@ def ensure_image(number):
     except Exception:
         pass
     return find_image(number)
+
+
+def save_upload(raw, key=None):
+    """직접 올린 사진을 JPG로 바꿔 저장하고 이름('u-…')을 돌려준다."""
+    import hashlib
+    import io
+    from PIL import Image
+    im = Image.open(io.BytesIO(raw))
+    im.load()
+    if im.mode not in ("RGB", "L"):
+        bg = Image.new("RGB", im.size, "white")
+        bg.paste(im, mask=im.convert("RGBA").split()[-1])
+        im = bg
+    im.thumbnail((600, 600))
+    key = key or "u-" + hashlib.sha1(raw).hexdigest()[:16]
+    os.makedirs(IMG_DIR, exist_ok=True)
+    im.convert("RGB").save(os.path.join(IMG_DIR, key + ".jpg"), "JPEG", quality=85)
+    return key
+
+
+def match_bom_line(line):
+    """내역서 한 줄을 찾아 견적서 한 줄로 돌려준다. 확실히 찾지 못하면 found=False."""
+    try:
+        res = bom_match.match_line(line)
+    except Exception:
+        return {"ok": True, "found": False, "reason": "찾는 중 연결이 끊겼습니다"}
+    if not res:
+        return {"ok": True, "found": False, "reason": "품목 줄이 아닙니다"}
+    p, it = res["line"], res["item"]
+    if res.get("custom"):
+        if not p["spec"] and not p["rest"]:
+            return {"ok": True, "found": False, "line": p, "reason": "치수나 사양이 없어 품목으로 보지 않음"}
+        row = {"name": p["head"], "model": p["rest"], "spec": p["spec"], "unit": "EA", "qty": p["qty"], "price": 0,
+               "number": "", "full_name": p["raw"], "source": "custom", "img": "", "has_image": False,
+               "group": p["group"], "note": p["code"], "flag": "제작품: 사진·단가 직접 입력"}
+        return {"ok": True, "found": True, "line": p, "row": row}
+    if not it:
+        return {"ok": True, "found": False, "line": p, "reason": "나라장터·제조사 홈페이지에서 찾지 못함"}
+    row = {"name": it["name"], "model": it.get("model") or "", "spec": it.get("spec") or p["spec"],
+           "unit": it.get("unit") or "EA", "qty": p["qty"], "price": it.get("price") or 0,
+           "number": it.get("number") or "", "full_name": it.get("full_name") or "", "source": it["source"]}
+    flag = ""
+    if it["source"] == "g2b":
+        has = bool(g2b_lookup.download_image(it, IMG_DIR))
+        row["img"] = it["number"]
+        if not it.get("exact_spec"):
+            # 같은 모델인데 치수만 다름: 사진만 대표로 쓰고 번호·단가는 비워 둔다
+            row.update(number="", price=0, spec=p["spec"] or it["spec"])
+            flag = "치수 다름·단가 확인"
+        note = " ".join(x for x in (p["code"], it.get("company") or "") if x)
+    else:
+        has = bool(bom_match.download_maker_image(it, IMG_DIR))
+        row["img"] = it["image_key"]
+        flag = it["maker_site"] + " 홈페이지 사진·단가 직접 입력"
+        note = " ".join(x for x in (p["code"], it["maker_site"]) if x)
+    row.update(note=note, has_image=has, flag=flag)
+    return {"ok": True, "found": True, "line": p, "row": row}
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -163,7 +239,7 @@ class Handler(BaseHTTPRequestHandler):
             job = PRINT_JOBS.get((parse_qs(url.query).get("id") or [""])[0])
             if not job:
                 return self.send_json({"info": {}, "items": []})
-            items = [dict(it, has_image=bool(it["number"] and find_image(it["number"]))) for it in job["items"]]
+            items = [dict(it, has_image=bool(find_image(it.get("img") or it["number"]))) for it in job["items"]]
             return self.send_json({"info": job["info"], "items": items})
         if url.path in ("/", "/index.html"):
             with open(PAGE, "rb") as f:
@@ -181,8 +257,7 @@ class Handler(BaseHTTPRequestHandler):
             item["has_image"] = bool(g2b_lookup.download_image(item, IMG_DIR))
             return self.send_json({"ok": True, "item": item})
         if url.path.startswith("/img/"):
-            number = "".join(ch for ch in url.path[5:] if ch.isdigit())[:20]
-            p = ensure_image(number) if number else None
+            p = ensure_image(img_key(url.path[5:]))
             if not p:
                 return self.send_bytes(b"", "text/plain", 404)
             with open(p, "rb") as f:
@@ -201,16 +276,36 @@ class Handler(BaseHTTPRequestHandler):
             except Exception:
                 return self.send_json({"ok": False, "error": "파일을 읽지 못했습니다. 이 사이트에서 저장한 엑셀(.xlsx)이나 PDF만 됩니다."})
             for it in result["items"]:
-                it["has_image"] = bool(ensure_image(it.get("number")))
+                it["img"] = img_key(it.get("img")) or it.get("number") or ""
+                it["has_image"] = bool(ensure_image(it["img"]))
             result["ok"] = True
             return self.send_json(result)
+        if path == "/api/upload_img":
+            try:
+                key = save_upload(self.read_body(MAX_UPLOAD))
+            except Exception:
+                return self.send_json({"ok": False, "error": "사진을 읽지 못했습니다. JPG·PNG 사진을 넣어 주세요."})
+            return self.send_json({"ok": True, "img": key})
+        if path == "/api/bomline":
+            try:
+                line = json.loads(self.read_body(20000).decode("utf-8")).get("line", "")[:500]
+            except Exception:
+                return self.send_json({"ok": False, "error": "내용을 읽지 못했습니다."})
+            return self.send_json(match_bom_line(line))
         if path not in ("/api/pdf", "/api/excel"):
             return self.send_bytes(b"not found", "text/plain", 404)
         try:
             body = json.loads(self.read_body(MAX_BODY).decode("utf-8"))
             info, items = clean_info(body.get("info")), clean_items(body.get("items"))
+            # 직접 넣은 사진: 서버가 잠들었다 깨어나 지워졌을 수 있으므로 화면이 함께 보내 준다
+            for k, v in list((body.get("images") or {}).items())[:60]:
+                if img_key(k).startswith("u-") and not find_image(k):
+                    try:
+                        save_upload(base64.b64decode(str(v).split(",", 1)[-1]), img_key(k))
+                    except Exception:
+                        pass
             for it in items:
-                ensure_image(it["number"])
+                ensure_image(it["img"])
         except Exception:
             return self.send_json({"ok": False, "error": "견적 내용을 읽지 못했습니다."}, 400)
         if path == "/api/pdf":
@@ -221,7 +316,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_bytes(data, "application/pdf")
         try:
             for it in items:
-                it["image"] = find_image(it["number"]) if it["number"] else None
+                it["image"] = find_image(it["img"])
             data = quote_excel.build_quote(items, info)
         except Exception:
             return self.send_json({"ok": False, "error": "엑셀 파일을 만들지 못했습니다."}, 500)

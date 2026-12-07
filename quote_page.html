@@ -71,6 +71,16 @@
   @keyframes spin { to { transform: rotate(360deg); } }
   .bulk { display: none; background: #fff; border: 1px solid #c9ced8; padding: 14px; margin-bottom: 12px; }
   .bulk textarea { width: 100%; height: 130px; font: inherit; padding: 8px; }
+  #bom textarea { height: 170px; font-size: 13px; }
+  .bom-result { margin-top: 10px; font-size: 13px; line-height: 1.6; }
+  .bom-result .ok { color: #0a6b2d; font-weight: bold; }
+  .bom-result .skip { color: #b00020; }
+  .bom-result ul { margin: 4px 0 0 18px; padding: 0; }
+  .items td.img .imgbtn { font-size: 11px; padding: 3px 4px; line-height: 1.2; cursor: pointer; background: #fff; border: 1px dashed #8a93a6; color: #555; }
+  .items td.img.drop { background: #e6f2ff; }
+  @media print { .items td.img .imgbtn { display: none; } }
+  .items tr.check input.price { background: #fff4c2; outline: 2px solid #f0b400; }
+  @media print { .items tr.check input.price { background: none; outline: none; } }
   @page { size: A4 portrait; margin: 10mm 10mm 17mm 10mm; }
   @media print {
     * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
@@ -78,7 +88,7 @@
     .wrap { min-width: 0; width: 980px; max-width: none; margin: 0; zoom: 0.73; }
     .items tr { break-inside: avoid; }
     input:focus { background: transparent; }
-    .bar, .supbar, .hint, .bulk, .headline, .notice, .busy-cover, .items td.del, .items th.del, .state { display: none !important; }
+    .bar, .supbar, .hint, .bulk, .bom-result, .headline, .notice, .busy-cover, .items td.del, .items th.del, .state { display: none !important; }
     .sheet { border: none; padding: 0; }
     input::placeholder { color: transparent; }
   }
@@ -96,6 +106,7 @@
   <div class="bar">
     <h1>나라장터 견적서 작성</h1>
     <button onclick="toggleBulk()">번호 여러 개 한꺼번에 넣기</button>
+    <button class="main" onclick="toggleBom()">내역서 붙여넣기</button>
     <button onclick="document.getElementById('importFile').click()">불러오기 (엑셀·PDF)</button>
     <input type="file" id="importFile" accept=".xlsx,.pdf" style="display:none" onchange="importExcel(this)">
     <button onclick="addRow(true)">줄 추가</button>
@@ -116,6 +127,15 @@
     <b>식별번호를 한 줄에 하나씩 적어 주세요.</b> 번호 뒤에 한 칸 띄고 수량을 적으면 수량도 들어갑니다. (예: <code>25090886 2</code>)
     <textarea id="bulkText" placeholder="25090886 1&#10;25090887 2"></textarea>
     <div style="margin-top:8px"><button class="main" onclick="applyBulk()">넣기</button> <button onclick="toggleBulk()">닫기</button></div>
+  </div>
+
+  <div class="bulk" id="bom">
+    <b>내역서 내용을 그대로 붙여넣어 주세요.</b> (엑셀에서 여러 줄 복사해도 됩니다) 한 줄에 제품 하나씩,
+    예: <code>LF-12/[퍼시스]CHA4300A,680(W)X560(D)X990(H)</code><br>
+    브랜드·모델명으로 나라장터에서 같은 제품을 찾고, 없으면 제조사 홈페이지(지금은 퍼시스)에서 사진을 가져옵니다. <b>확실히 찾은 제품만</b> 견적서에 들어가고, 못 찾은 줄은 아래에 따로 보여 드립니다.
+    <textarea id="bomText" placeholder="LF-12/[퍼시스]CHA4300A,680(W)X560(D)X990(H)&#10;LF-13/[퍼시스]CRN114N(WW),2,000(W)X950(D)X720(H)"></textarea>
+    <div style="margin-top:8px"><button class="main" id="bomGo" onclick="applyBom()">찾아서 넣기</button> <button onclick="toggleBom()">닫기</button> <span id="bomState" style="margin-left:8px;font-weight:bold"></span></div>
+    <div class="bom-result" id="bomResult"></div>
   </div>
 
   <div class="sheet">
@@ -151,7 +171,8 @@
     · 수량은 1로, 비고에는 업체명이 들어갑니다. 품목 이름·모델명·수량·단가·비고는 채워진 뒤에 직접 고칠 수 있습니다.<br>
     · 오른쪽 위 <b>등록번호·상호·대표자·주소·전화·담당자</b>에 견적을 내는 <b>우리 회사 정보</b>를 적어 주세요. 한 번 적어 두면 이 브라우저에 기억됩니다.<br>
     · <b>엑셀로 저장</b>, <b>PDF로 저장</b>을 누르면 견적서 파일이 내려받아집니다. PDF는 거래처에 보내기 좋습니다.<br>
-    · <b>불러오기</b>로 이 사이트에서 저장한 엑셀이나 PDF를 다시 열어 고칠 수 있습니다.
+    · <b>불러오기</b>로 이 사이트에서 저장한 엑셀이나 PDF를 다시 열어 고칠 수 있습니다.<br>
+    · <b>내역서 붙여넣기</b>: 식별번호가 없는 내역서(예: <code>LF-12/[퍼시스]CHA4300A,680(W)X560(D)X990(H)</code>)를 붙여넣으면 나라장터(없으면 제조사 홈페이지)에서 같은 제품을 찾아 사진과 함께 넣습니다. [브랜드]가 없는 책장·신발장 같은 제작품은 내역서 내용 그대로 들어가고, 같은 품목은 사진 칸이 하나로 합쳐집니다. 사진 칸을 눌러(또는 끌어다 놓아) 대표 사진을 넣으세요.
   </div>
 </div>
 
@@ -235,12 +256,65 @@ async function fill(tr) {
   if (!q('qty').value) q('qty').value = 1;
   if (!q('note').value || q('note').value === tr.dataset.autoNote) q('note').value = it.company || '';
   tr.dataset.autoNote = it.company || '';
-  tr.querySelector('.img').innerHTML = it.has_image ? '<img src="/img/' + no + '?t=' + Date.now() + '" alt="">' : '';
+  tr.classList.remove('check');
+  setImg(tr, no, it.has_image);
   tr.title = it.full_name;
   setState('');
   recalc();
   if (rowsEl.lastElementChild === tr) addRow();
 }
+
+// 사진 칸: 사진이 있으면 보여 주고, 없으면 '사진 넣기' 단추 (같은 사진 이름의 줄이 이어지면 칸을 합친다)
+const UPLOADS = {};  // 직접 넣은 사진 (저장할 때 서버에 함께 보냄)
+function setImg(tr, key, has) {
+  tr.dataset.img = key || '';
+  tr.dataset.has = has ? '1' : '';
+  const td = tr.querySelector('.img');
+  if (has) td.innerHTML = '<img src="/img/' + encodeURIComponent(key) + '?t=' + Date.now() + '" alt="">';
+  else td.innerHTML = '';
+}
+function layoutImages() {
+  const rows = [...rowsEl.children];
+  rows.forEach(tr => { const td = tr.querySelector('.img'); td.rowSpan = 1; td.style.display = ''; });
+  for (let i = 0; i < rows.length;) {
+    const key = rows[i].dataset.img || '';
+    let j = i + 1;
+    while (key && j < rows.length && rows[j].dataset.img === key) { rows[j].querySelector('.img').style.display = 'none'; j++; }
+    const td = rows[i].querySelector('.img');
+    td.rowSpan = j - i;
+    const filled = rows[i].querySelector('.name').value || rows[i].querySelector('.number').value;
+    if (!rows[i].dataset.has && filled && !td.querySelector('.imgbtn')) td.innerHTML = '<button class="imgbtn" tabindex="-1">사진<br>넣기</button>';
+    if (!filled && !rows[i].dataset.has) td.innerHTML = '';
+    i = j;
+  }
+}
+function pickImage(tr) {
+  const inp = document.createElement('input');
+  inp.type = 'file'; inp.accept = 'image/*';
+  inp.onchange = () => { if (inp.files[0]) uploadImage(tr, inp.files[0]); };
+  inp.click();
+}
+async function uploadImage(tr, file) {
+  if (!/^image\//.test(file.type)) { alert('사진 파일(JPG·PNG)을 넣어 주세요.'); return; }
+  const old = tr.dataset.img;
+  let res;
+  try { res = await (await fetch('/api/upload_img', { method: 'POST', body: file })).json(); }
+  catch (e) { res = { ok: false, error: '서버에 연결하지 못했습니다.' }; }
+  if (!res.ok) { alert(res.error); return; }
+  UPLOADS[res.img] = await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(file); });
+  // 같은 묶음(합쳐진 칸)의 줄은 모두 이 사진을 쓴다
+  const targets = old ? [...rowsEl.children].filter(x => x.dataset.img === old) : [tr];
+  targets.forEach(x => setImg(x, res.img, true));
+  layoutImages();
+}
+rowsEl.addEventListener('click', e => { const b = e.target.closest('.imgbtn'); if (b) pickImage(b.closest('tr')); });
+rowsEl.addEventListener('dragover', e => { const td = e.target.closest('td.img'); if (td) { e.preventDefault(); td.classList.add('drop'); } });
+rowsEl.addEventListener('dragleave', e => { const td = e.target.closest('td.img'); if (td) td.classList.remove('drop'); });
+rowsEl.addEventListener('drop', e => {
+  const td = e.target.closest('td.img'); if (!td) return;
+  e.preventDefault(); td.classList.remove('drop');
+  const f = e.dataTransfer.files[0]; if (f) uploadImage(td.closest('tr'), f);
+});
 
 function setState(msg) { document.getElementById('state').textContent = msg; }
 
@@ -257,12 +331,13 @@ function recalc() {
   document.getElementById('sum_won').textContent = '₩' + comma(total);
   document.getElementById('sum_qty').textContent = totalQty ? comma(totalQty) : '';
   document.getElementById('t_kor').textContent = '일금 ' + korean(total) + '원정';
+  layoutImages();
 }
 
 function collect() {
   return [...rowsEl.children].map(tr => {
     const q = c => tr.querySelector('.' + c).value.trim();
-    return { name: q('name'), model: q('model'), spec: q('spec'), qty: num(q('qty')), unit: q('unit') || 'EA', price: num(q('price')), number: q('number'), note: q('note') };
+    return { name: q('name'), model: q('model'), spec: q('spec'), qty: num(q('qty')), unit: q('unit') || 'EA', price: num(q('price')), number: q('number'), note: q('note'), img: tr.dataset.img || q('number') };
   }).filter(it => it.name || it.number);
 }
 
@@ -291,7 +366,7 @@ async function saveFileNow(kind) {
   if (kind === 'pdf') showBusy(true, 'PDF를 만드는 중입니다', '처음 한 번은 20~40초 걸릴 수 있습니다. 창을 닫지 말고 기다려 주세요.');
   else showBusy(true, '엑셀 파일을 만드는 중입니다', '잠시만 기다려 주세요.');
   let res;
-  try { res = await fetch(kind === 'pdf' ? '/api/pdf' : '/api/excel', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ info, items }) }); }
+  try { res = await fetch(kind === 'pdf' ? '/api/pdf' : '/api/excel', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ info, items, images: Object.fromEntries(Object.entries(UPLOADS).filter(([k]) => items.some(it => it.img === k))) }) }); }
   catch (e) { setState(''); showBusy(false); alert('서버에 연결하지 못했습니다. 잠시 뒤 다시 눌러 주세요.'); return; }
   setState(''); showBusy(false);
   if (!res.ok) {
@@ -329,6 +404,70 @@ async function applyBulk() {
   toggleBulk();
 }
 
+function toggleBom() {
+  const b = document.getElementById('bom');
+  b.style.display = b.style.display === 'block' ? 'none' : 'block';
+  if (b.style.display === 'block') document.getElementById('bomText').focus();
+}
+
+function hashKey(s) { let h = 5381; for (const c of s) h = ((h * 33) ^ c.codePointAt(0)) >>> 0; return h.toString(36); }
+
+// 내역서 줄마다 서버에 물어보고(동시에 3줄씩), 다 찾으면 원래 순서대로 견적서에 넣는다
+let bomBusy = false;
+async function applyBom() {
+  if (bomBusy) return;
+  const lines = document.getElementById('bomText').value.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+  if (!lines.length) { alert('내역서 내용을 붙여넣어 주세요.'); return; }
+  bomBusy = true;
+  const stateEl = document.getElementById('bomState'), resEl = document.getElementById('bomResult');
+  document.getElementById('bomGo').disabled = true;
+  resEl.innerHTML = '';
+  const results = new Array(lines.length);
+  let next = 0, done = 0;
+  stateEl.textContent = '찾는 중… 0 / ' + lines.length + ' (한 줄에 몇 초씩 걸릴 수 있습니다)';
+  async function worker() {
+    while (next < lines.length) {
+      const i = next++;
+      let r;
+      for (let t = 0; t < 2; t++) {
+        try {
+          r = await (await fetch('/api/bomline', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ line: lines[i] }) })).json();
+          break;
+        } catch (e) { r = { ok: false, found: false, reason: '서버에 연결하지 못함' }; }
+      }
+      results[i] = r;
+      done++;
+      stateEl.textContent = '찾는 중… ' + done + ' / ' + lines.length;
+    }
+  }
+  await Promise.all([worker(), worker(), worker()]);
+  const found = [], skipped = [];
+  results.forEach((r, i) => (r && r.found ? found : skipped).push({ r, line: lines[i] }));
+  for (const { r } of found) {
+    const it = r.row;
+    let tr = [...rowsEl.children].find(x => !x.querySelector('.number').value && !x.querySelector('.name').value) || addRow();
+    const q = c => tr.querySelector('.' + c);
+    q('name').value = it.name; q('model').value = it.model; q('spec').value = it.spec; q('unit').value = it.unit;
+    q('qty').value = it.qty || 1; q('price').value = it.price ? comma(it.price) : '';
+    q('number').value = it.number; q('note').value = it.note;
+    tr.dataset.autoNote = it.note;
+    setImg(tr, it.img || (it.group ? 'g-' + hashKey(it.group) : ''), it.has_image);
+    tr.title = (it.flag ? '※ ' + it.flag + '\n' : '') + (it.full_name || '');
+    tr.classList.toggle('check', !!it.flag);
+  }
+  if (rowsEl.lastElementChild && (rowsEl.lastElementChild.querySelector('.name').value)) addRow();
+  recalc();
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const checks = found.filter(x => x.r.row.flag);
+  let h = '<div class="ok">✔ ' + found.length + '개 제품을 찾아 견적서에 넣었습니다.</div>';
+  if (checks.length) h += '<div>노란 칸은 단가를 직접 넣어 주세요 (나라장터에 없거나 치수가 다른 제품, 제작품). 사진이 없는 칸은 <b>사진 넣기</b>를 누르거나 사진을 끌어다 놓으면 같은 품목 줄에 한 번에 들어갑니다:<ul>' + checks.map(x => '<li>' + esc(x.line) + ' → ' + esc(x.r.row.flag) + '</li>').join('') + '</ul></div>';
+  if (skipped.length) h += '<div class="skip">✖ 찾지 못해 넣지 않은 줄 ' + skipped.length + '개:<ul>' + skipped.map(x => '<li>' + esc(x.line) + (x.r && x.r.reason ? ' <small>(' + esc(x.r.reason) + ')</small>' : '') + '</li>').join('') + '</ul></div>';
+  resEl.innerHTML = h;
+  stateEl.textContent = '';
+  document.getElementById('bomGo').disabled = false;
+  bomBusy = false;
+}
+
 async function importExcel(input) {
   const file = input.files[0];
   input.value = '';
@@ -361,7 +500,7 @@ function applyData(res, exact) {
     q('name').value = it.name; q('model').value = it.model; q('spec').value = it.spec;
     q('qty').value = it.qty || ''; q('unit').value = it.unit; q('price').value = it.price ? comma(it.price) : '';
     q('number').value = it.number; q('note').value = it.note;
-    if (it.has_image) tr.querySelector('.img').innerHTML = '<img src="/img/' + it.number + '?t=' + Date.now() + '" alt="">';
+    setImg(tr, it.img || it.number || '', it.has_image);
   }
   while (rowsEl.children.length < 10) addRow();
   if (res.items.length >= 10 && !exact) addRow();

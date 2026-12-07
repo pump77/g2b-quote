@@ -14,7 +14,7 @@ ENV CHROME_PATH=/usr/bin/chromium \
 WORKDIR /app
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
-COPY g2b_lookup.py quote_excel.py quote_page.html server.py ./
+COPY bom_match.py g2b_lookup.py quote_excel.py quote_page.html server.py ./
 
 EXPOSE 10000
 CMD ["python", "server.py"]

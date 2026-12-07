@@ -8,7 +8,7 @@ import os
 import tarfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-FILES = ["Dockerfile", "requirements.txt", "g2b_lookup.py", "quote_excel.py", "quote_page.html", "server.py"]
+FILES = ["Dockerfile", "requirements.txt", "bom_match.py", "g2b_lookup.py", "quote_excel.py", "quote_page.html", "server.py"]
 
 buf = io.BytesIO()
 with tarfile.open(fileobj=buf, mode="w:gz") as tar:

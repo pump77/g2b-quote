@@ -158,7 +158,20 @@ def build_quote(items, info=None, out=None):
     for col, h in zip(COLS, HEADERS):
         cell(f"{col}12", h, fill=NAVY, bold=True, color="FFFFFF").border = BOX
 
+    # 같은 사진을 쓰는 줄이 이어지면 이미지 칸을 하나로 합치고 대표 사진 한 장만 넣는다
+    span = [1] * len(items)
+    i = 0
+    while i < len(items):
+        key = items[i].get("img") or ""
+        j = i + 1
+        while key and j < len(items) and (items[j].get("img") or "") == key:
+            span[j] = 0
+            j += 1
+        span[i] = j - i
+        i = j
+
     # 품목
+    merges = []
     for i in range(rows):
         r = first + i
         ws.row_dimensions[r].height = row_h
@@ -169,13 +182,16 @@ def build_quote(items, info=None, out=None):
         cell(f"D{r}", it.get("spec") if it else None)
         cell(f"E{r}", int(it.get("qty") or 0) if it else None, fill=INPUT)
         cell(f"F{r}", (it.get("unit") or "EA") if it else None)
-        cell(f"G{r}", int(it.get("price") or 0) if it else None, align=RIGHT, fmt="#,##0")
-        cell(f"H{r}", f'=IF(E{r}="","",E{r}*G{r})', align=RIGHT, fmt="#,##0")
+        cell(f"G{r}", (int(it.get("price") or 0) or None) if it else None, align=RIGHT, fmt="#,##0")
+        cell(f"H{r}", f'=IF(OR(E{r}="",G{r}=""),"",E{r}*G{r})', align=RIGHT, fmt="#,##0")
         cell(f"I{r}", it.get("number") if it else None, fill=INPUT)
         cell(f"J{r}", (it.get("note") or None) if it else None, size=9)
         for col in COLS:
             ws[f"{col}{r}"].border = BOX
-        path = it.get("image") if it else None
+        n = span[i] if it else 1
+        if n > 1:
+            merges.append(f"B{r}:B{r + n - 1}")
+        path = it.get("image") if (it and n) else None
         if path and os.path.exists(path):
             try:
                 img = XImage(path)
@@ -183,12 +199,16 @@ def build_quote(items, info=None, out=None):
                 w, h = max(1, int(img.width * scale)), max(1, int(img.height * scale))
                 img.width, img.height = w, h
                 cell_h = int(row_h * 4 / 3)
+                top = max(0, (cell_h * n - h) // 2)   # 합친 칸의 가운데
                 marker = AnchorMarker(col=1, colOff=pixels_to_EMU((IMG_CELL_W - w) // 2),
-                                      row=r - 1, rowOff=pixels_to_EMU(max(0, (cell_h - h) // 2)))
+                                      row=r - 1 + top // cell_h, rowOff=pixels_to_EMU(top % cell_h))
                 img.anchor = OneCellAnchor(_from=marker, ext=XDRPositiveSize2D(pixels_to_EMU(w), pixels_to_EMU(h)))
                 ws.add_image(img)
             except Exception:
                 pass
+
+    for rng in merges:
+        ws.merge_cells(rng)
 
     # 합계 줄 + 안내
     r = last + 1
