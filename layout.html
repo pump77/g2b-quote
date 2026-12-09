@@ -73,6 +73,7 @@
   #imp .row input { width:100px; padding:5px; border:1px solid var(--line); border-radius:6px; font-weight:700; }
   #imp .row .bad { color:var(--red); }
   #imp .row .info { flex:1; font-size:12px; line-height:1.35; min-width:0; }
+  #imp .tips { margin-top:12px; padding:10px; background:#fffbea; border:1px solid #f2d98b; border-radius:8px; font-size:12.5px; line-height:1.6; }
   #imp .mode button.on { background:var(--blue); color:#fff; border-color:var(--blue); }
   #imp .top input[type=number] { width:80px; padding:5px; border:1px solid var(--line); border-radius:6px; }
   .printOnly { display:none; }
@@ -671,21 +672,137 @@ var IMGS = {"26313972":"/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAkGBwgHBgkIBwgKCgkLDRYP
 
 
 
-  // 웹사이트에서 열었을 때만: 서버(Claude)가 사진 속 번호를 읽어 준다
+
+  // 웹사이트에서 열었을 때만: 브라우저 안에서 무료로 사진을 읽는다 (사각형 찾기 + 숫자 글자인식 + 등록번호 보정)
   if (/^https?:$/.test(location.protocol)) {
-    window.KW_RECOGNIZE = function () {
-      var im = IM.img, k = Math.min(1, 2576 / Math.max(im.width, im.height)), c = document.createElement('canvas');
-      c.width = Math.round(im.width * k); c.height = Math.round(im.height * k); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
-      return new Promise(function (ok) { c.toBlob(ok, 'image/jpeg', 0.9); })
-        .then(function (b) { return fetch('/api/sketch', { method:'POST', body:b, headers:{ 'Content-Type':'image/jpeg' } }); })
-        .then(function (r) { return r.json(); })
-        .then(function (j) { if (!j.ok) throw new Error(j.error || '사진을 읽지 못했습니다.'); return j; });
-    };
+    var tessP = null;
+    function tess() {
+      if (tessP) return tessP;
+      tessP = new Promise(function (ok, bad) {
+        var sc = document.createElement('script'); sc.src = '/ocr/tesseract.min.js';
+        sc.onload = function () {
+          Tesseract.createWorker('eng', 1, { workerPath:'/ocr/worker.min.js', corePath:'/ocr/core', langPath:'/ocr/lang', gzip:true })
+            .then(function (w) { return w.setParameters({ tessedit_char_whitelist:'0123456789', tessedit_pageseg_mode:'7', lstm_choice_mode:'2' }).then(function () { return w; }); })
+            .then(ok, bad);
+        };
+        sc.onerror = function () { bad(new Error('글자인식 프로그램을 불러오지 못했습니다.')); };
+        document.head.appendChild(sc);
+      });
+      tessP.catch(function () { tessP = null; });
+      return tessP;
+    }
+    window.KW_RECOGNIZE = function () { return findBoxes(IM.img); };
+
+    function findBoxes(im) {
+      var k = Math.min(1, 1400 / Math.max(im.width, im.height)), W = Math.round(im.width * k), H = Math.round(im.height * k);
+      var c = document.createElement('canvas'); c.width = W; c.height = H; var g = c.getContext('2d'); g.drawImage(im, 0, 0, W, H);
+      var px = g.getImageData(0, 0, W, H).data, N = W * H, gray = new Float32Array(N), I = new Float64Array((W + 1) * (H + 1)), i, x, y;
+      for (i = 0; i < N; i++) gray[i] = px[i * 4] * 0.3 + px[i * 4 + 1] * 0.59 + px[i * 4 + 2] * 0.11;
+      for (y = 0; y < H; y++) { var row = 0; for (x = 0; x < W; x++) { row += gray[y * W + x]; I[(y + 1) * (W + 1) + x + 1] = I[y * (W + 1) + x + 1] + row; } }
+      var r = Math.max(8, Math.round(Math.max(W, H) / 50)), bin = new Uint8Array(N);
+      for (y = 0; y < H; y++) for (x = 0; x < W; x++) {
+        var x0 = Math.max(0, x - r), x1 = Math.min(W, x + r + 1), y0 = Math.max(0, y - r), y1 = Math.min(H, y + r + 1);
+        var mean = (I[y1 * (W + 1) + x1] - I[y0 * (W + 1) + x1] - I[y1 * (W + 1) + x0] + I[y0 * (W + 1) + x0]) / ((x1 - x0) * (y1 - y0));
+        if (gray[y * W + x] < mean * 0.82 && gray[y * W + x] < 200) bin[y * W + x] = 1;
+      }
+      // 이어진 선 덩어리 찾기
+      var lab = new Int32Array(N), comps = [{}], st = new Int32Array(N);
+      for (i = 0; i < N; i++) {
+        if (!bin[i] || lab[i]) continue;
+        var id = comps.length, cm = { id:id, x0:1e9, y0:1e9, x1:-1, y1:-1, n:0 }, sp = 0; st[sp++] = i; lab[i] = id;
+        while (sp) {
+          var p = st[--sp], px_ = p % W, py = (p - px_) / W; cm.n++;
+          if (px_ < cm.x0) cm.x0 = px_; if (px_ > cm.x1) cm.x1 = px_; if (py < cm.y0) cm.y0 = py; if (py > cm.y1) cm.y1 = py;
+          for (var dy = -1; dy <= 1; dy++) for (var dx = -1; dx <= 1; dx++) {
+            var qx = px_ + dx, qy = py + dy; if (qx < 0 || qy < 0 || qx >= W || qy >= H) continue;
+            var q = qy * W + qx; if (bin[q] && !lab[q]) { lab[q] = id; st[sp++] = q; }
+          }
+        }
+        comps.push(cm);
+      }
+      var md = Math.min(W, H);
+      function cover(cm) {   // 네 변이 얼마나 그어져 있는지
+        var w = cm.x1 - cm.x0 + 1, h = cm.y1 - cm.y0 + 1, b = Math.max(3, Math.round(Math.min(w, h) * 0.12)), sides = [0, 0, 0, 0], xx, yy, t;
+        for (xx = cm.x0; xx <= cm.x1; xx++) { for (t = 0; t < b; t++) if (lab[(cm.y0 + t) * W + xx] === cm.id) { sides[0]++; break; } for (t = 0; t < b; t++) if (lab[(cm.y1 - t) * W + xx] === cm.id) { sides[1]++; break; } }
+        for (yy = cm.y0; yy <= cm.y1; yy++) { for (t = 0; t < b; t++) if (lab[yy * W + cm.x0 + t] === cm.id) { sides[2]++; break; } for (t = 0; t < b; t++) if (lab[yy * W + cm.x1 - t] === cm.id) { sides[3]++; break; } }
+        return Math.min(sides[0] / w, sides[1] / w, sides[2] / h, sides[3] / h);
+      }
+      var small = comps.filter(function (cm) { return cm.n >= 12 && (cm.x1 - cm.x0) < md * 0.2 && (cm.y1 - cm.y0) < md * 0.2; });
+      function inside(a, b) { return a.x0 >= b.x0 && a.x1 <= b.x1 && a.y0 >= b.y0 && a.y1 <= b.y1 && a !== b; }
+      var cands = comps.filter(function (cm) {
+        var w = cm.x1 - cm.x0 + 1, h = cm.y1 - cm.y0 + 1;
+        if (!cm.n || w < md * 0.04 || h < md * 0.04 || cm.n / (w * h) > 0.3) return false;
+        if (cover(cm) < 0.6) return false;
+        cm.kids = small.filter(function (s) { return inside(s, cm); }).length;
+        return true;
+      });
+      var room = null;
+      cands.forEach(function (cm) { cm.holds = cands.filter(function (o) { return inside(o, cm); }).length; if (cm.holds >= 2 && (!room || (cm.x1 - cm.x0) * (cm.y1 - cm.y0) > (room.x1 - room.x0) * (room.y1 - room.y0))) room = cm; });
+      var boxes = cands.filter(function (cm) { return cm !== room && cm.kids >= 2 && (!room || inside(cm, room)) && !cands.some(function (o) { return o !== room && inside(cm, o) && o.kids >= 2; }); });
+      var res = { boxes:[] };
+      if (room) res.room = { x0:room.x0 / W, y0:room.y0 / H, x1:room.x1 / W, y1:room.y1 / H };
+      if (!boxes.length) { res.note = '사각형을 찾지 못했습니다. 직접 그려 주세요.'; return Promise.resolve(res); }
+      msg('사각형 ' + boxes.length + '개를 찾았습니다. 번호를 읽는 중입니다... (처음 한 번은 1분쯤 걸릴 수 있어요)');
+      return tess().then(function (worker) {
+        var chain = Promise.resolve();
+        boxes.forEach(function (bx, n) {
+          chain = chain.then(function () {
+            var cv2 = digitCrop(bx); if (!cv2) { res.boxes.push(mk(bx, '', '')); return; }
+            return worker.recognize(cv2, {}, { text:true, blocks:true }).then(function (out) {
+              var syms = []; (out.data.blocks || []).forEach(function (bl) { bl.paragraphs.forEach(function (pg) { pg.lines.forEach(function (ln) { ln.words.forEach(function (wd) { wd.symbols.forEach(function (sy) { if (/\d/.test(sy.text)) syms.push(sy); }); }); }); }); });
+              var read = syms.map(function (s) { return s.text; }).join('') || (out.data.text || '').replace(/\D/g, '');
+              res.boxes.push(mk(bx, matchId(read, syms), read));
+              msg('번호 읽는 중... ' + (n + 1) + '/' + boxes.length);
+            });
+          });
+        });
+        return chain.then(function () { return res; });
+      });
+      function mk(bx, id, read) { return { x0:bx.x0 / W, y0:bx.y0 / H, x1:(bx.x1 + 1) / W, y1:(bx.y1 + 1) / H, id:id, read:read }; }
+      function digitCrop(bx) {   // 사각형 안 숫자만 흰 바탕에 검은 글씨로 옮긴다
+        var b = Math.max(2, Math.round(Math.min(bx.x1 - bx.x0, bx.y1 - bx.y0) * 0.04));
+        var X0 = bx.x0 + b, Y0 = bx.y0 + b, X1 = bx.x1 - b, Y1 = bx.y1 - b, mx0 = 1e9, my0 = 1e9, mx1 = -1, my1 = -1, xx, yy, L;
+        var ok = {}; small.forEach(function (s) { if (s.x0 >= X0 && s.x1 <= X1 && s.y0 >= Y0 && s.y1 <= Y1) ok[s.id] = 1; });
+        for (yy = Y0; yy <= Y1; yy++) for (xx = X0; xx <= X1; xx++) { L = lab[yy * W + xx]; if (ok[L]) { if (xx < mx0) mx0 = xx; if (xx > mx1) mx1 = xx; if (yy < my0) my0 = yy; if (yy > my1) my1 = yy; } }
+        if (mx1 < 0) return null;
+        var hh = my1 - my0 + 1, sc = Math.min(4, Math.max(1, 70 / hh)), pad = 20;
+        var out = document.createElement('canvas'); out.width = Math.round((mx1 - mx0 + 1) * sc) + pad * 2; out.height = Math.round(hh * sc) + pad * 2;
+        var og = out.getContext('2d'); og.fillStyle = '#fff'; og.fillRect(0, 0, out.width, out.height); og.fillStyle = '#000';
+        for (yy = my0; yy <= my1; yy++) for (xx = mx0; xx <= mx1; xx++) if (ok[lab[yy * W + xx]]) og.fillRect(pad + (xx - mx0) * sc, pad + (yy - my0) * sc, Math.ceil(sc), Math.ceil(sc));
+        return out;
+      }
+    }
+    // 읽은 숫자 → 광일체어 등록번호 중 가장 그럴듯한 것
+    function matchId(read, syms) {
+      if (!read) return '';
+      if (P[read]) return read;
+      var best = null, bs = -1e9, wins = [];
+      if (read.length >= 8) for (var s0 = 0; s0 + 8 <= read.length; s0++) wins.push(s0); else wins.push(-1);
+      IDS.forEach(function (cid) {
+        wins.forEach(function (s0) {
+          var sc;
+          if (s0 >= 0 && syms.length === read.length) {
+            sc = 0;
+            for (var j = 0; j < 8; j++) {
+              var ch = syms[s0 + j].choices || [], pr = 0.03;
+              ch.forEach(function (c) { if (c.text === cid[j]) pr = Math.max(pr, Math.max(0.03, (c.confidence || 0) / 100)); });
+              if (syms[s0 + j].text === cid[j]) pr = Math.max(pr, 0.6);
+              sc += Math.log(pr);
+            }
+          } else sc = -2.5 * lev(s0 >= 0 ? read.substr(s0, 8) : read, cid);
+          if (sc > bs) { bs = sc; best = cid; }
+        });
+      });
+      var w = read.length >= 8 ? read : read;
+      var dist = Math.min.apply(null, wins.map(function (s0) { return lev(s0 >= 0 ? read.substr(s0, 8) : read, best); }));
+      return dist <= 3 ? best : read;
+    }
   }
   // ---------- 메모 사진으로 배치 ----------
   // 사진 위 사각형(가구 칸)마다 식별번호를 붙이고, 방 테두리 기준 위치·크기 비율대로 제품을 놓는다.
   // window.KW_RECOGNIZE(dataURL) 가 있으면 [{id, x0,y0,x1,y1(0~1 비율)}], room:{x0,y0,x1,y1} 를 받아 자동으로 채운다.
   var IDS = Object.keys(P);
+  var TIPS = '<div class="tips"><b>📝 잘 읽히게 쓰는 요령</b><br>① 흰 종이에 진한 펜(네임펜)으로 그리세요.<br>② 가구 하나마다 사각형을 하나씩, 선은 끊기지 않게 닫아 주세요.<br>③ 식별번호 8자리는 사각형 <b>안</b>에 한 줄로, 크고 또박또박, 숫자끼리 띄어서 쓰세요. 숫자가 선에 닿지 않게요.<br>④ 방 벽은 바깥에 큰 사각형으로 그리면 방 크기에 맞춰 놓습니다.<br>⑤ 밝은 곳에서 종이 바로 위에서 그림자 없이 찍으세요.<br>사각형 크기·방향은 대충이어도 됩니다. 가구는 나라장터 규격대로 놓이고, 칸이 가로로 길면 가로로 놓입니다.</div>';
   function lev(a, b) { var m = a.length, n = b.length, d = [], i, j; for (i = 0; i <= m; i++) { d[i] = [i]; } for (j = 0; j <= n; j++) d[0][j] = j;
     for (i = 1; i <= m; i++) for (j = 1; j <= n; j++) { d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) d[i][j] = Math.min(d[i][j], d[i - 2][j - 2] + 1); } return d[m][n]; }
   function nearest(id) { var best = null, bd = 3; IDS.forEach(function (k) { var dd = lev(id, k); if (dd < bd) { bd = dd; best = k; } }); return best; }
@@ -701,14 +818,14 @@ var IMGS = {"26313972":"/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAkGBwgHBgkIBwgKCgkLDRYP
     IM = { img:im, boxes:[], room:null, sel:-1, mode:'box' };
     document.getElementById('iW').value = S.W; document.getElementById('iD').value = S.D;
     impEl.style.display = 'block'; setMode('box'); fitCv(); renderImp();
-    msg('사진 위에서 가구 하나마다 사각형을 끌어 그리고, 오른쪽에 식별번호를 적으세요.');
+    msg('사진 위에서 가구 하나마다 사각형을 끌어 그리고, 오른쪽에 식별번호를 적으세요.' + (window.KW_RECOGNIZE ? '' : ' (자동 읽기는 웹사이트에서 열었을 때 됩니다)'));
     if (window.KW_RECOGNIZE) {
       msg('번호를 읽는 중입니다...');
       Promise.resolve(window.KW_RECOGNIZE(url)).then(function (res) {
-        (res.boxes || []).forEach(function (b) { addBox(b.x0 * im.width, b.y0 * im.height, b.x1 * im.width, b.y1 * im.height, String(b.id || '')); });
+        (res.boxes || []).forEach(function (b) { addBox(b.x0 * im.width, b.y0 * im.height, b.x1 * im.width, b.y1 * im.height, String(b.id || '')); IM.boxes[IM.boxes.length - 1].read = b.read || ''; });
         if (res.room) IM.room = { x0:res.room.x0 * im.width, y0:res.room.y0 * im.height, x1:res.room.x1 * im.width, y1:res.room.y1 * im.height };
         if (res.W) document.getElementById('iW').value = res.W; if (res.D) document.getElementById('iD').value = res.D;
-        msg(IM.boxes.length + '개를 찾았습니다. 번호가 맞는지 확인하세요.'); renderImp();
+        msg(res.note || (IM.boxes.length + '개를 찾았습니다. 사진과 비교해 번호가 맞는지 꼭 확인하세요.')); renderImp();
       }).catch(function (e) { msg((e && e.message) || '자동으로 읽지 못했습니다. 직접 사각형을 그려 주세요.'); renderImp(); });
     }
   }
@@ -737,7 +854,7 @@ var IMGS = {"26313972":"/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAkGBwgHBgkIBwgKCgkLDRYP
     c.setLineDash([10, 6]); c.lineWidth = 3; c.strokeStyle = '#c0392b'; c.strokeRect(a[0], a[1], b[0] - a[0], b[1] - a[1]); c.setLineDash([]);
     c.fillStyle = '#c0392b'; c.font = 'bold 13px Malgun Gothic, sans-serif'; c.fillText(IM.room ? '방 테두리' : '방 범위(자동)', a[0] + 4, a[1] - 5);
     IM.boxes.forEach(function (bx, i) {
-      var p = i2c(bx.x0, bx.y0), q = i2c(bx.x1, bx.y1), ok = !!P[bx.id];
+      var p = i2c(bx.x0, bx.y0), q = i2c(bx.x1, bx.y1), ok = !!P[bx.id] && !(bx.read && bx.read !== bx.id);
       c.lineWidth = i === IM.sel ? 4 : 3; c.strokeStyle = ok ? (i === IM.sel ? '#2456c8' : '#0b7a3e') : '#e67e22';
       c.fillStyle = ok ? 'rgba(11,122,62,0.12)' : 'rgba(230,126,34,0.15)'; c.fillRect(p[0], p[1], q[0] - p[0], q[1] - p[1]); c.strokeRect(p[0], p[1], q[0] - p[0], q[1] - p[1]);
       c.fillStyle = c.strokeStyle; c.beginPath(); c.arc(p[0] + 13, p[1] + 13, 11, 0, 7); c.fill(); c.fillStyle = '#fff'; c.font = 'bold 12px sans-serif'; c.textAlign = 'center'; c.fillText(i + 1, p[0] + 13, p[1] + 17); c.textAlign = 'left';
@@ -769,16 +886,16 @@ var IMGS = {"26313972":"/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAkGBwgHBgkIBwgKCgkLDRYP
   });
   function renderImpList() {
     var L = document.getElementById('impList'), focusI = document.activeElement && document.activeElement.getAttribute('data-i');
-    if (!IM.boxes.length) { L.innerHTML = '<p class="hint">아직 가구 칸이 없습니다. 사진에서 가구 하나마다 사각형을 끌어 그리세요.<br><br>• 사각형 크기·방향은 대충이어도 됩니다. 실제 크기는 나라장터 규격대로 놓고, 칸이 가로로 길면 가구도 가로로 놓습니다.<br>• 빨간 점선이 방 범위입니다. 사진에 벽을 그렸다면 "방 테두리 그리기"로 맞춰 주세요.</p>'; return; }
-    L.innerHTML = IM.boxes.map(function (b, i) {
+    if (!IM.boxes.length) { L.innerHTML = '<p class="hint">찾은 가구 칸이 없습니다. 사진 위에서 가구 하나마다 사각형을 끌어 그리고 번호를 적으세요. 빨간 점선이 방 범위이며, "방 테두리 그리기"로 맞출 수 있습니다.</p>' + TIPS; return; }
+    L.innerHTML = '<p class="hint" style="margin:0 0 8px">초록 = 등록된 번호, 주황 = 확인 필요. 틀린 번호는 칸을 눌러 고치세요. 사각형은 끌어서 옮기고, 빈 곳을 끌면 새로 그립니다.</p>' + IM.boxes.map(function (b, i) {
       var p = P[b.id], info;
-      if (p) info = '<b>' + esc(p.model) + '</b> ' + esc(p.cat) + '<br>' + p.w + '×' + p.d + '×' + p.h;
+      if (p) info = '<b>' + esc(p.model) + '</b> ' + esc(p.cat) + '<br>' + p.w + '×' + p.d + '×' + p.h + (b.read && b.read !== b.id ? '<br><span class="bad">읽은 숫자 ' + esc(b.read) + ' → 가장 가까운 번호로 고침, 확인하세요</span>' : '');
       else if (!b.id) info = '<span class="bad">식별번호를 적어 주세요</span>';
       else { var n = nearest(b.id); info = '<span class="bad">광일체어 목록에 없는 번호</span>' + (n ? '<br><button data-fix="' + i + '" data-id="' + n + '">' + n + ' (' + esc(P[n].model) + ')로 고치기</button>' : ''); }
       return '<div class="row' + (i === IM.sel ? ' on' : '') + '" data-row="' + i + '"><span class="key">' + (i + 1) + '</span><input data-i="' + i + '" inputmode="numeric" maxlength="8" value="' + esc(b.id) + '" placeholder="식별번호">' + (p ? '<img src="' + img(p.id) + '" alt="">' : '') + '<div class="info">' + info + '</div><button data-del="' + i + '" class="warn" title="삭제">✕</button></div>';
-    }).join('');
+    }).join('') + TIPS;
     Array.prototype.forEach.call(L.querySelectorAll('input[data-i]'), function (inp) {
-      inp.oninput = function () { var i = +inp.getAttribute('data-i'); IM.boxes[i].id = inp.value.replace(/\D/g, ''); if (IM.boxes[i].id.length >= 8 || P[IM.boxes[i].id]) { IM.sel = i; renderImp(); var n = L.querySelector('input[data-i="' + (i + 1) + '"]') || L.querySelector('input[data-i="' + i + '"]'); if (n) n.focus(); } };
+      inp.oninput = function () { var i = +inp.getAttribute('data-i'); IM.boxes[i].id = inp.value.replace(/\D/g, ''); IM.boxes[i].read = ''; if (IM.boxes[i].id.length >= 8 || P[IM.boxes[i].id]) { IM.sel = i; renderImp(); var n = L.querySelector('input[data-i="' + (i + 1) + '"]') || L.querySelector('input[data-i="' + i + '"]'); if (n) n.focus(); } };
       inp.onfocus = function () { var i = +inp.getAttribute('data-i'); if (IM.sel !== i) { IM.sel = i; var c = cx2; renderImpNoList(); } };
     });
     L.onclick = function (ev) {
