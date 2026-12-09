@@ -21,10 +21,12 @@ sys.path.insert(0, HERE)
 import bom_match  # noqa: E402
 import g2b_lookup  # noqa: E402
 import quote_excel  # noqa: E402
+import sketch  # noqa: E402
 
 PORT = int(os.environ.get("PORT") or "8000")
 IMG_DIR = os.environ.get("IMG_DIR") or os.path.join(tempfile.gettempdir(), "g2b_images")
 PAGE = os.path.join(HERE, "quote_page.html")
+LAYOUT_PAGE = os.path.join(HERE, "layout.html")
 MAX_UPLOAD = 10 * 1024 * 1024   # 불러오기 파일은 10MB까지
 MAX_BODY = 2 * 1024 * 1024      # 견적 내용(JSON)은 2MB까지
 MAX_ITEMS = 300
@@ -244,6 +246,11 @@ class Handler(BaseHTTPRequestHandler):
         if url.path in ("/", "/index.html"):
             with open(PAGE, "rb") as f:
                 return self.send_bytes(f.read(), "text/html; charset=utf-8")
+        if url.path in ("/layout", "/layout/", "/배치도"):
+            with open(LAYOUT_PAGE, "rb") as f:
+                return self.send_bytes(f.read(), "text/html; charset=utf-8")
+        if url.path == "/api/sketch_status":
+            return self.send_json({"ok": True, "enabled": sketch.enabled()})
         if url.path == "/api/lookup":
             number = "".join(ch for ch in (parse_qs(url.query).get("no") or [""])[0] if ch.isdigit())[:20]
             if not number:
@@ -286,6 +293,23 @@ class Handler(BaseHTTPRequestHandler):
             except Exception:
                 return self.send_json({"ok": False, "error": "사진을 읽지 못했습니다. JPG·PNG 사진을 넣어 주세요."})
             return self.send_json({"ok": True, "img": key})
+        if path == "/api/sketch":
+            if not sketch.enabled():
+                return self.send_json({"ok": False, "error": "사진 자동 읽기가 아직 설정되지 않았습니다. 직접 사각형을 그려 주세요."})
+            ip = (self.headers.get("X-Forwarded-For") or self.client_address[0]).split(",")[0].strip()
+            msg = sketch.allow(ip)
+            if msg:
+                return self.send_json({"ok": False, "error": msg})
+            try:
+                raw = self.read_body(MAX_UPLOAD)
+                res = sketch.read_sketch(raw)
+            except ValueError as e:
+                return self.send_json({"ok": False, "error": str(e)})
+            except Exception as e:
+                print("sketch error:", repr(e), flush=True)
+                return self.send_json({"ok": False, "error": "사진을 읽지 못했습니다. 직접 사각형을 그려 주세요."})
+            res["ok"] = True
+            return self.send_json(res)
         if path == "/api/bomline":
             try:
                 line = json.loads(self.read_body(20000).decode("utf-8")).get("line", "")[:500]
