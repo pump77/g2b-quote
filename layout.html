@@ -815,7 +815,33 @@ var IMGS = {"26313972":"/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAkGBwgHBgkIBwgKCgkLDRYP
     var mat = { floor:M(0xd9c7a4, 0.6), wall:M(0xe9ecef, 0.95), col:M(0xb6bcc2, 0.9), top:M(0xf1f2f3, 0.45), wood:M(0xdcc08a, 0.6), steel:M(0x8b939a, 0.5, 0.3),
       chair:M(0x2b3036, 0.85), fchair:M(0x5d6874, 0.8), dark:M(0x23272b, 0.7), part:M(0x4f7acb, 0.9), alu:M(0xdfe3e6, 0.3, 0.7), box:M(0xc9d6e5, 0.8),
       door:M(0xb88a57, 0.6), glass:new T.MeshStandardMaterial({ color:0xc4e3f8, roughness:0.1, emissive:0x9fd0ef, emissiveIntensity:0.35, transparent:true, opacity:0.85 }), bed:M(0xdbe8f5, 0.9) };
-    var walls = [];
+    var walls = [], PH = {};
+    function photo(id) {   // 제품 사진 → 앞면 그림 + 몸통 색 (무료, 브라우저 안에서)
+      if (PH[id]) return PH[id];
+      var ph = PH[id] = { front:M(0xffffff, 0.6), side:M(0xdcc08a, 0.6), top:M(0xf1f2f3, 0.45), body:M(0x2b3036, 0.85) }, src = img(id);
+      if (!src) return ph;
+      var im = new Image();
+      im.onload = function () {
+        try {
+          var c = document.createElement('canvas'), W0 = c.width = im.naturalWidth, H0 = c.height = im.naturalHeight, x = c.getContext('2d');
+          x.drawImage(im, 0, 0); var dt = x.getImageData(0, 0, W0, H0).data, l = W0, t = H0, r = 0, b = 0, sr = 0, sg = 0, sb = 0, n = 0, tr = 0, tg = 0, tb = 0, tn = 0;
+          for (var yy = 0; yy < H0; yy++) for (var xx = 0; xx < W0; xx++) {
+            var i = (yy * W0 + xx) * 4, R = dt[i], G = dt[i + 1], Bc = dt[i + 2];
+            if (Math.min(R, G, Bc) < 236) { if (xx < l) l = xx; if (xx > r) r = xx; if (yy < t) t = yy; if (yy > b) b = yy;
+              if (Math.max(R, G, Bc) > 60) { sr += R; sg += G; sb += Bc; n++; } if (Math.min(R, G, Bc) > 150) { tr += R; tg += G; tb += Bc; tn++; } }
+          }
+          if (r <= l || b <= t) return;
+          var cw = r - l + 1, chh = b - t + 1, o = document.createElement('canvas'); o.width = 512; o.height = Math.round(512 * chh / cw);
+          o.getContext('2d').drawImage(c, l, t, cw, chh, 0, 0, o.width, o.height);
+          var tx = new T.CanvasTexture(o); tx.encoding = T.sRGBEncoding; tx.anisotropy = 4;
+          ph.front.map = tx; ph.front.needsUpdate = true;
+          if (n) { ph.side.color.setRGB(sr / n / 255, sg / n / 255, sb / n / 255).convertSRGBToLinear(); ph.body.color.copy(ph.side.color).multiplyScalar(0.8); }
+          if (tn > 50) ph.top.color.setRGB(tr / tn / 255, tg / tn / 255, tb / tn / 255).convertSRGBToLinear(); else ph.top.color.copy(ph.side.color);
+          if (v3 && v3.on) v3.render();
+        } catch (e) {}
+      };
+      im.src = src; return ph;
+    }
     function B(parent, x, y, w, d, z, h, m) {   // mm, 평면 x,y = 왼쪽 위 / 3D: x→x, y→z
       var o = new T.Mesh(new T.BoxGeometry(Math.max(w, 1) / 1000, Math.max(h, 1) / 1000, Math.max(d, 1) / 1000), m);
       o.position.set((x + w / 2) / 1000, (z + h / 2) / 1000, (y + d / 2) / 1000); o.castShadow = true; o.receiveShadow = true; parent.add(o); return o;
@@ -834,7 +860,7 @@ var IMGS = {"26313972":"/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAkGBwgHBgkIBwgKCgkLDRYP
       else {
         var p = P[o.id], kd = kindOf(p.cat);
         if (kd === 'chair') {
-          var cm = /접이식|스툴/.test(p.cat) ? mat.fchair : mat.chair, sh = Math.min(460, h * 0.5);
+          var cm = photo(p.id).body, sh = Math.min(460, h * 0.5);
           if (/스툴/.test(p.cat) || h < 600) { B(g, -w * 0.4, -d * 0.4, w * 0.8, d * 0.8, sh - 60, 60, cm); B(g, -25, -25, 50, 50, 0, sh - 60, mat.alu); }
           else {
             B(g, -w * 0.42, -d * 0.36, w * 0.84, d * 0.7, sh - 70, 70, cm);
@@ -843,11 +869,11 @@ var IMGS = {"26313972":"/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAkGBwgHBgkIBwgKCgkLDRYP
             else { B(g, -25, -25, 50, 50, 70, sh - 140, mat.dark); B(g, -w * 0.4, -20, w * 0.8, 40, 40, 30, mat.dark); B(g, -20, -d * 0.4, 40, d * 0.8, 40, 30, mat.dark); }
           }
         } else if (kd === 'store') {
-          B(g, x, y, w, d, 0, h, mat.wood); B(g, x + 10, -y - 4, w - 20, 6, 60, h - 80, M(0xcfae72, 0.55));
-          B(g, x + w / 2 - 3, -y, 6, 8, 60, h - 80, mat.dark);
+          var ph = photo(p.id), bx = B(g, x, y, w, d, 0, h, ph.side);
+          bx.material = [ph.side, ph.side, ph.side, ph.side, ph.front, ph.side];   // 앞면(+z)에 제품 사진
         } else if (kd === 'bed') { B(g, x, y, w, d, 0, Math.min(h, 450), mat.bed); B(g, x, y, w, 60, 0, Math.max(h, 800), mat.wood); }
         else {
-          var tm = /보조/.test(p.cat) ? mat.wood : mat.top;
+          var tm = photo(p.id).top;
           B(g, x, y, w, d, h - 28, 28, tm);
           B(g, x + 20, y + 30, 30, d - 60, 0, h - 28, mat.steel); B(g, -x - 50, y + 30, 30, d - 60, 0, h - 28, mat.steel);
           if (w > 1000) B(g, x + 50, y + d * 0.15, w - 100, 16, 250, h - 300, mat.steel);
