@@ -4,6 +4,9 @@
 공급자 정보는 서버에 저장하지 않고, 각자의 브라우저에만 기억된다.
 실행:  python server.py   (PORT 환경변수가 있으면 그 번호, 없으면 8000)"""
 import base64
+import hashlib
+import re
+import urllib.request
 import json
 import mimetypes
 import os
@@ -33,6 +36,7 @@ MAX_BODY = 2 * 1024 * 1024      # 견적 내용(JSON)은 2MB까지
 MAX_ITEMS = 300
 
 PRINT_JOBS = {}
+SEARCH_CACHE = {}   # 나라장터 가구 검색 결과 (같은 검색을 다시 하면 바로)
 PDF_LOCK = threading.Semaphore(1)  # 무료 서버는 메모리가 작으므로 PDF는 한 번에 하나씩 만든다
 PDF_MARK = b"\n%G2BQUOTE:"         # PDF 끝에 견적 내용을 붙여 두어, 나중에 다시 불러와 고칠 수 있게 한다
 
@@ -250,6 +254,55 @@ class Handler(BaseHTTPRequestHandler):
         if url.path in ("/layout", "/layout/", "/배치도"):
             with open(LAYOUT_PAGE, "rb") as f:
                 return self.send_bytes(f.read(), "text/html; charset=utf-8")
+        if url.path == "/api/g2b_cats":
+            return self.send_json({"ok": True, "cats": g2b_lookup.FURNITURE})
+        if url.path == "/api/g2b_search":
+            qs = parse_qs(url.query)
+            q = (qs.get("q") or [""])[0][:60]
+            code = "".join(ch for ch in (qs.get("cat") or [""])[0] if ch.isdigit())[:10]
+            sort = {"asc": "SRCH_UPRC_ASC", "desc": "SRCH_UPRC_DESC"}.get((qs.get("sort") or [""])[0], "")
+            try:
+                page = max(1, min(200, int((qs.get("page") or ["1"])[0])))
+            except ValueError:
+                page = 1
+            if not q.strip() and not code:
+                return self.send_json({"ok": False, "error": "가구 품명을 고르거나 검색어를 넣어 주세요."})
+            key = (q, code, sort, page)
+            res = SEARCH_CACHE.get(key)
+            if res is None:
+                try:
+                    res = g2b_lookup.furniture_search(q, code, page, sort)
+                except Exception:
+                    return self.send_json({"ok": False, "error": "나라장터에 연결하지 못했습니다. 잠시 뒤 다시 해 주세요."})
+                if len(SEARCH_CACHE) > 500:
+                    SEARCH_CACHE.clear()
+                SEARCH_CACHE[key] = res
+            return self.send_json(dict(res, ok=True))
+        if url.path == "/api/g2b_item":
+            number = "".join(ch for ch in (parse_qs(url.query).get("no") or [""])[0] if ch.isdigit())[:12]
+            try:
+                it = g2b_lookup.furniture_item(number) if number else None
+            except Exception:
+                return self.send_json({"ok": False, "error": "나라장터에 연결하지 못했습니다."})
+            if not it:
+                return self.send_json({"ok": False, "error": "나라장터 쇼핑몰에 없는 식별번호입니다."})
+            return self.send_json({"ok": True, "item": it})
+        if url.path == "/api/gimg":
+            p = (parse_qs(url.query).get("p") or [""])[0]
+            if not re.fullmatch(r"/static/[A-Za-z0-9_./-]+\.(?:jpg|jpeg|png|gif|JPG|JPEG|PNG|GIF)", p) or ".." in p:
+                return self.send_bytes(b"", "text/plain", 404)
+            fn = os.path.join(IMG_DIR, "g_" + hashlib.sha1(p.encode()).hexdigest() + os.path.splitext(p)[1].lower())
+            if not os.path.exists(fn):
+                try:
+                    req = urllib.request.Request(g2b_lookup.BASE + p, headers={"User-Agent": g2b_lookup.UA, "Referer": g2b_lookup.BASE + "/"})
+                    with urllib.request.urlopen(req, timeout=20) as r:
+                        data = r.read(3 * 1024 * 1024)
+                    with open(fn, "wb") as f:
+                        f.write(data)
+                except Exception:
+                    return self.send_bytes(b"", "text/plain", 404)
+            with open(fn, "rb") as f:
+                return self.send_bytes(f.read(), mimetypes.guess_type(fn)[0] or "image/jpeg", cache="public, max-age=604800")
         if url.path.startswith("/ocr/"):
             rel = os.path.normpath(url.path[5:]).lstrip("/\\")
             p = os.path.join(OCR_DIR, rel)

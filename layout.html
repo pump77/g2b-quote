@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>광일체어 가구 배치도</title>
+<title>가구 배치도</title>
 <style>
   :root { --ink:#1f2933; --sub:#5b6770; --line:#c9d1d8; --blue:#2456c8; --green:#0b7a3e; --red:#c0392b; }
   * { box-sizing:border-box; }
@@ -39,9 +39,15 @@
   aside .card { padding:10px; }
   .tabs { display:flex; gap:6px; flex-wrap:wrap; margin-bottom:8px; }
   #q { width:100%; padding:7px 9px; border:1px solid var(--line); border-radius:6px; margin-bottom:6px; }
-  #cat { width:100%; padding:6px; border:1px solid var(--line); border-radius:6px; margin-bottom:6px; }
+  #cat, #cat2, #sort2 { width:100%; padding:6px; border:1px solid var(--line); border-radius:6px; margin-bottom:6px; }
+  .src { display:flex; gap:0; margin-bottom:8px; }
+  .src button { flex:1; border-radius:0; }
+  .src button:first-child { border-radius:6px 0 0 6px; } .src button:last-child { border-radius:0 6px 6px 0; border-left:none; }
+  .src button.on { background:var(--blue); color:#fff; border-color:var(--blue); }
+  .qrow { display:flex; gap:6px; } .qrow #q { flex:1; } .qrow button { margin-bottom:6px; }
+  .it .m { color:#8a5a00; }
   #count { color:var(--sub); font-size:12px; margin:0 0 6px; }
-  #list { height:calc(100vh - 330px); min-height:300px; overflow-y:auto; display:grid; grid-template-columns:1fr 1fr; gap:6px; align-content:start; }
+  #list { height:calc(100vh - 372px); min-height:300px; overflow-y:auto; display:grid; grid-template-columns:1fr 1fr; gap:6px; align-content:start; }
   .it { border:1px solid var(--line); border-radius:8px; padding:5px; cursor:pointer; background:#fff; font-size:12px; line-height:1.35; }
   .it:hover { border-color:var(--blue); background:#f2f6ff; }
   .it img { width:100%; height:96px; object-fit:contain; display:block; margin-bottom:3px; }
@@ -97,7 +103,7 @@
 </head>
 <body>
 <header>
-  <h1>광일체어 가구 배치도</h1>
+  <h1>가구 배치도</h1>
   <input id="roomName" title="방 이름">
   <label>방 가로 <input type="number" id="rw" step="10" min="1000"> mm</label>
   <label>세로 <input type="number" id="rd" step="10" min="1000"> mm</label>
@@ -128,7 +134,7 @@
     <div class="card" id="tableCard">
       <h2>물품 목록 <button id="copyIds" class="noprint">견적서용 번호 복사</button><button id="csv" class="noprint">엑셀(CSV) 저장</button></h2>
       <div style="overflow-x:auto"><table id="tbl"></table></div>
-      <p class="legend">단가는 나라장터 쇼핑몰 계약단가(2026-12-09 수집) 기준입니다. "견적서용 번호 복사"를 누르면 "식별번호 수량" 목록이 복사되어 견적서 프로그램에 바로 붙여 넣을 수 있습니다.</p>
+      <p class="legend">단가는 나라장터 쇼핑몰 계약단가(광일체어 목록은 2026-12-09 수집, 전체 가구 검색은 검색한 때) 기준입니다. "견적서용 번호 복사"를 누르면 "식별번호 수량" 목록이 복사되어 견적서 프로그램에 바로 붙여 넣을 수 있습니다.</p>
     </div>
   </div>
 
@@ -137,8 +143,11 @@
       <div class="tabs">
         <button data-add="door">+ 출입문</button><button data-add="win">+ 창문</button><button data-add="col">+ 기둥</button><button data-add="part">+ 파티션</button><button data-add="box">+ 직접 입력</button>
       </div>
-      <input id="q" placeholder="검색: 모델명, 품명, 크기(예: 1800), 식별번호">
+      <div class="src"><button data-src="kw" class="on">광일체어 (1,298)</button><button data-src="all">나라장터 전체 가구</button></div>
+      <div class="qrow"><input id="q" placeholder="검색: 모델명, 품명, 크기(예: 1800), 식별번호"><button id="qGo" style="display:none">검색</button></div>
       <select id="cat"></select>
+      <select id="cat2" style="display:none"></select>
+      <select id="sort2" style="display:none"><option value="">정렬: 기본</option><option value="asc">낮은 가격부터</option><option value="desc">높은 가격부터</option></select>
       <p id="count"></p>
       <div id="list"></div>
     </div>
@@ -174,12 +183,25 @@ var IMGS = {"26313972":"/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAkGBwgHBgkIBwgKCgkLDRYP
   'use strict';
   // ---------- 제품 자료 ----------
   var P = {};   // id -> 제품
-  ITEMS.forEach(function (a) { P[a[0]] = { id:a[0], cat:a[1], model:a[2], w:a[3], d:a[4], h:a[5], pr:a[6], ex:a[7], nm:a[8] }; });
-  function img(id) { return IMGS[id] ? 'data:image/jpeg;base64,' + IMGS[id] : ''; }
+  ITEMS.forEach(function (a) { P[a[0]] = { id:a[0], cat:a[1], model:a[2], w:a[3], d:a[4], h:a[5], pr:a[6], ex:a[7], nm:a[8], maker:'광일체어' }; });
+  var ONLINE = /^https?:$/.test(location.protocol);
+  function addP(it) {   // 나라장터에서 불러온 제품
+    if (!P[it.id]) P[it.id] = { id:it.id, cat:it.cat, model:it.model || it.id, w:it.w || 500, d:it.d || 500, h:it.h || 700, nosize:!(it.w && it.d), pr:it.pr || 0, ex:it.ex || '', nm:it.cat, maker:it.maker || '', gimg:it.img || '', remote:1 };
+    return P[it.id];
+  }
+  function pd(p) { return { id:p.id, cat:p.cat, model:p.model, w:p.nosize ? 0 : p.w, d:p.nosize ? 0 : p.d, h:p.h, pr:p.pr, ex:p.ex, maker:p.maker, img:p.gimg }; }
+  function setProd(o, p) { o.id = p.id; o.w = p.w; o.d = p.d; o.h = p.h; if (p.remote) o.pd = pd(p); else delete o.pd; }
+  function img(id) { var p = P[id]; return IMGS[id] ? 'data:image/jpeg;base64,' + IMGS[id] : (p && p.gimg && ONLINE ? '/api/gimg?p=' + encodeURIComponent(p.gimg) : ''); }
+  function fetchItem(id) {   // 식별번호 하나를 나라장터에서
+    if (P[id]) return Promise.resolve(P[id]);
+    if (!ONLINE) return Promise.resolve(null);
+    return fetch('/api/g2b_item?no=' + encodeURIComponent(id)).then(function (r) { return r.json(); }).then(function (j) { return j.ok ? addP(j.item) : null; }).catch(function () { return null; });
+  }
   function kindOf(cat) {
-    if (/의자/.test(cat)) return 'chair';
-    if (/침대/.test(cat)) return 'bed';
-    if (/로커|캐비닛|책장|신발장|서랍|장롱|보관|크레덴자|청소도구함|잡지꽂이|칠판보조장|책운반기/.test(cat)) return 'store';
+    if (/의자|소파|벤치|걸상/.test(cat)) return 'chair';
+    if (/침대|매트리스/.test(cat)) return 'bed';
+    if (/칸막이$/.test(cat)) return 'part';
+    if (/로커|사물함|캐비닛|책장|서가|신발장|서랍|장롱|보관|크레덴자|청소도구함|잡지꽂이|칠판보조장|책운반기|교구장|약품장|진열장|선반|받침대|싱크대|우산꽂이/.test(cat)) return 'store';
     return 'table';
   }
   var EX = {"name":"특별 보좌관실 (예시)","W":6930,"D":7240,"o":[
@@ -208,6 +230,7 @@ var IMGS = {"26313972":"/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAkGBwgHBgkIBwgKCgkLDRYP
   function norm(st) {
     st.o.forEach(function (o) {
       o.u = uidN++;
+      if (o.k === 'p' && !P[o.id] && o.pd) addP(o.pd);
       if (o.k === 'p') { var p = P[o.id]; if (p) { o.w = p.w; o.d = p.d; o.h = p.h; } }
     });
     st.o = st.o.filter(function (o) { return o.k !== 'p' || P[o.id]; });
@@ -267,7 +290,9 @@ var IMGS = {"26313972":"/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAkGBwgHBgkIBwgKCgkLDRYP
       el('rect', { x:x0, y:y0, width:w, height:d, fill:isPart ? '#2456c8' : '#dfe7f1', stroke:isPart && o.u !== sel ? '#2456c8' : stroke, 'stroke-width':isPart ? (o.u === sel ? 20 : 4) : sw }, t);
     } else {
       var p = P[o.id], kd = kindOf(p.cat);
-      if (kd === 'chair') {
+      if (kd === 'part') {
+        el('rect', { x:x0, y:y0, width:w, height:d, fill:'#2456c8', stroke:o.u === sel ? stroke : '#2456c8', 'stroke-width':o.u === sel ? 20 : 4 }, t);
+      } else if (kd === 'chair') {
         var rr = Math.min(w, d) * 0.22;
         el('rect', { x:x0, y:y0, width:w, height:d, rx:rr, fill:/접이식|스툴/.test(p.cat) ? '#7b8794' : '#4a5560', stroke:o.u === sel ? stroke : 'none', 'stroke-width':sw }, t);
         el('rect', { x:x0 + w * 0.05, y:y0, width:w * 0.9, height:d * 0.2, rx:d * 0.09, fill:'#1f2933' }, t);
@@ -421,7 +446,7 @@ var IMGS = {"26313972":"/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAkGBwgHBgkIBwgKCgkLDRYP
   // ---------- 새 가구 넣기 ----------
   function addProduct(id, at) {
     var p = P[id]; commit();
-    var o = { u:uidN++, k:'p', id:id, w:p.w, d:p.d, h:p.h, r:0, x:0, y:0 };
+    var o = { u:uidN++, k:'p', r:0, x:0, y:0 }; setProd(o, p);
     if (at) place(o, at.x, at.y); else { var s = freeSpot(p.w, p.d); o.x = s[0]; o.y = s[1]; }
     S.o.push(o); sel = o.u; draw();
   }
@@ -449,11 +474,11 @@ var IMGS = {"26313972":"/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAkGBwgHBgkIBwgKCgkLDRYP
     var h = '';
     if (o.k === 'p') {
       var p = P[o.id];
-      h += '<img src="' + img(p.id) + '" alt=""><div><b>' + esc(p.model) + '</b> <span class="hint">' + esc(p.cat) + (p.ex ? ' · ' + esc(p.ex) : '') + '</span><br><span class="hint">' + p.id + ' · ' + fmt(p.w) + '×' + fmt(p.d) + '×' + fmt(p.h) + ' · ' + fmt(p.pr) + '원</span></div>';
-      var same = ITEMS.filter(function (a) { return a[1] === p.cat; }).map(function (a) { return P[a[0]]; })
+      h += '<img src="' + img(p.id) + '" alt=""><div><b>' + esc(p.model) + '</b> <span class="hint">' + esc(p.cat) + (p.ex ? ' · ' + esc(p.ex) : '') + '</span><br><span class="hint">' + (p.maker ? esc(p.maker) + ' · ' : '') + p.id + ' · ' + fmt(p.w) + '×' + fmt(p.d) + '×' + fmt(p.h) + ' · ' + fmt(p.pr) + '원</span></div>';
+      var same = Object.keys(P).map(function (k) { return P[k]; }).filter(function (q) { return q.cat === p.cat || (p.cat === '사물함' && q.cat === '로커') || (p.cat === '로커' && q.cat === '사물함'); })
         .sort(function (a, b) { return (Math.abs(a.w - p.w) + Math.abs(a.d - p.d)) - (Math.abs(b.w - p.w) + Math.abs(b.d - p.d)) || a.pr - b.pr; }).slice(0, 60);
       h += '<select id="swap" title="같은 품명 중 크기가 비슷한 순"><option value="">같은 종류 다른 모델로 바꾸기 (' + same.length + ')</option>' + same.map(function (q) {
-        return '<option value="' + q.id + '"' + (q.id === p.id ? ' disabled' : '') + '>' + esc(q.model) + ' · ' + q.w + '×' + q.d + '×' + q.h + ' · ' + fmt(q.pr) + '원' + (q.ex ? ' · ' + esc(q.ex) : '') + '</option>'; }).join('') + '</select>';
+        return '<option value="' + q.id + '"' + (q.id === p.id ? ' disabled' : '') + '>' + (q.maker && q.maker !== '광일체어' ? esc(q.maker) + ' ' : '') + esc(q.model) + ' · ' + q.w + '×' + q.d + '×' + q.h + ' · ' + fmt(q.pr) + '원' + (q.ex ? ' · ' + esc(q.ex) : '') + '</option>'; }).join('') + '</select>';
       h += '<label class="hint"><input type="checkbox" id="swapAll"> 같은 모델 모두</label>';
     } else {
       var nm = { door:'출입문', win:'창문', col:'기둥', box:'' }[o.k];
@@ -471,7 +496,7 @@ var IMGS = {"26313972":"/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAkGBwgHBgkIBwgKCgkLDRYP
     var sw = document.getElementById('swap');
     if (sw) sw.onchange = function () {
       if (!sw.value) return; var q = P[sw.value], all = document.getElementById('swapAll').checked, old = o.id; commit();
-      S.o.forEach(function (x) { if (x === o || (all && x.k === 'p' && x.id === old)) { x.id = q.id; x.w = q.w; x.d = q.d; x.h = q.h; } });
+      S.o.forEach(function (x) { if (x === o || (all && x.k === 'p' && x.id === old)) setProd(x, q); });
       draw(); toast(q.model + '(으)로 바꿨습니다');
     };
     [['fW', 'w'], ['fD', 'd'], ['fH', 'h'], ['fName', 'name']].forEach(function (f) {
@@ -496,7 +521,7 @@ var IMGS = {"26313972":"/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAkGBwgHBgkIBwgKCgkLDRYP
       var o = r.o;
       if (o.k === 'p') {
         var p = P[o.id], amt = p.pr * r.n; tot += amt;
-        h += '<tr><td class="c"><span class="key">' + r.k + '</span></td><td><img src="' + img(p.id) + '" alt=""></td><td>' + p.id + '</td><td>' + esc(p.nm) + (p.ex ? ' <small>(' + esc(p.ex) + ')</small>' : '') + '</td><td>' + esc(p.model) + '</td><td>' + p.w + '×' + p.d + '×' + p.h + '</td><td class="c">' + r.n + '</td><td class="n">' + fmt(p.pr) + '</td><td class="n">' + fmt(amt) + '</td></tr>';
+        h += '<tr><td class="c"><span class="key">' + r.k + '</span></td><td><img src="' + img(p.id) + '" alt=""></td><td>' + p.id + '</td><td>' + esc(p.nm) + (p.ex ? ' <small>(' + esc(p.ex) + ')</small>' : '') + (p.maker && p.maker !== '광일체어' ? '<br><small>' + esc(p.maker) + '</small>' : '') + '</td><td>' + esc(p.model) + '</td><td>' + p.w + '×' + p.d + '×' + p.h + '</td><td class="c">' + r.n + '</td><td class="n">' + fmt(p.pr) + '</td><td class="n">' + fmt(amt) + '</td></tr>';
       } else {
         h += '<tr><td class="c"><span class="key">' + r.k + '</span></td><td></td><td>-</td><td>' + esc(o.name) + ' <small>(직접 입력)</small></td><td>-</td><td>' + o.w + '×' + o.d + '×' + o.h + '</td><td class="c">' + r.n + '</td><td class="n">-</td><td class="n">-</td></tr>';
       }
@@ -507,7 +532,7 @@ var IMGS = {"26313972":"/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAkGBwgHBgkIBwgKCgkLDRYP
   }
   document.getElementById('copyIds').onclick = function () {
     var t = rows().filter(function (r) { return r.o.k === 'p'; }).map(function (r) { return r.o.id + ' ' + r.n; }).join('\n');
-    if (!t) { toast('배치한 광일체어 제품이 없습니다'); return; }
+    if (!t) { toast('배치한 나라장터 제품이 없습니다'); return; }
     copy(t); toast('복사했습니다. 견적서 프로그램에 붙여 넣으세요');
   };
   function copy(t) {
@@ -515,9 +540,9 @@ var IMGS = {"26313972":"/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAkGBwgHBgkIBwgKCgkLDRYP
     function fallback() { var a = document.createElement('textarea'); a.value = t; document.body.appendChild(a); a.select(); try { document.execCommand('copy'); } catch (e) {} a.remove(); }
   }
   document.getElementById('csv').onclick = function () {
-    var L = [['번호', '물품식별번호', '품명', '모델', '가로', '깊이', '높이', '수량', '단가', '금액']];
+    var L = [['번호', '물품식별번호', '품명', '제조사·모델', '가로', '깊이', '높이', '수량', '단가', '금액']];
     rows().forEach(function (r) { var o = r.o;
-      if (o.k === 'p') { var p = P[o.id]; L.push([r.k, p.id, p.nm + (p.ex ? ' (' + p.ex + ')' : ''), p.model, p.w, p.d, p.h, r.n, p.pr, p.pr * r.n]); }
+      if (o.k === 'p') { var p = P[o.id]; L.push([r.k, p.id, p.nm + (p.ex ? ' (' + p.ex + ')' : ''), (p.maker ? p.maker + ' ' : '') + p.model, p.w, p.d, p.h, r.n, p.pr, p.pr * r.n]); }
       else L.push([r.k, '', o.name + ' (직접 입력)', '', o.w, o.d, o.h, r.n, '', '']); });
     var csv = '﻿' + L.map(function (r) { return r.map(function (c) { c = String(c); return /[",\n]/.test(c) ? '"' + c.replace(/"/g, '""') + '"' : c; }).join(','); }).join('\r\n');
     download(new Blob([csv], { type:'text/csv' }), (S.name || '배치도') + '_물품목록.csv');
@@ -531,28 +556,78 @@ var IMGS = {"26313972":"/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAkGBwgHBgkIBwgKCgkLDRYP
     var cats = Object.keys(c).sort(function (a, b) { return c[b] - c[a]; });
     catEl.innerHTML = '<option value="">전체 품명 (' + ITEMS.length + ')</option>' + cats.map(function (k) { return '<option value="' + esc(k) + '">' + esc(k) + ' (' + c[k] + ')</option>'; }).join('');
   })();
+  var SRC = 'kw', RM = { key:'', items:[], total:0, page:0, busy:false, err:'' };
+  var cat2 = document.getElementById('cat2'), sort2 = document.getElementById('sort2'), qGo = document.getElementById('qGo');
+  var FURN = [["5611210201","작업용의자"],["5610154201","접이식의자"],["5611210501","라운지용의자"],["5611210601","스툴의자"],["5611210101","고정식연결의자"],["5611210901","벤치"],["5610150201","소파"],["5611210801","책걸상"],["5612150201","교실용걸상"],["5610170301","책상"],["5610171901","보조책상"],["5612150801","컴퓨터책상"],["5612150601","학생용책상"],["5610170601","회의용탁자"],["5612150501","수강용탁자"],["5610151901","응접탁자"],["5610154301","식탁"],["5612169901","유아용탁자"],["5612140201","이동식스툴테이블"],["5612150701","칸막이형열람대"],["5612200101","실험대"],["5612150101","실습대"],["5612100201","카운터"],["5612180401","강연대"],["5612159801","교탁"],["5610152001","사물함"],["5610152003","군용사물함"],["5610153001","캐비닛"],["5610170201","파일링캐비닛"],["5610150701","책장"],["5612101501","이동식서가"],["5610153101","신발장"],["5610151601","장롱"],["5610170101","크레덴자"],["5610170801","이동형파일서랍"],["5610152901","잡지꽂이"],["5612179801","칠판보조장"],["5612170301","유아용교구장"],["5610159201","청소도구함"],["5610151501","침대"],["5610150801","매트리스"],["5611160101","사무실칸막이"],["5611160201","OA칸막이용보관함"],["5610158802","텔레비전받침대"],["5610158901","컴퓨터본체보관장"],["5610158902","컴퓨터본체받침대"],["5612100101","책운반기"],["5612200202","약품장"],["5612200201","실험기구진열장"],["5612200401","실험실용싱크대"],["2410200401","보관용선반"],["2411240102","도구보관캐비닛"],["5610152301","우산꽂이"],["5610160501","옥외용벤치"]];
+  cat2.innerHTML = '<option value="">가구 품명 고르기 (비워 두면 가구 전체에서 검색)</option>' + FURN.map(function (f) { return '<option value="' + f[0] + '">' + f[1] + '</option>'; }).join('');
+  function card(p) {
+    return '<div class="it" draggable="true" data-id="' + p.id + '"><img loading="lazy" src="' + img(p.id) + '" alt=""><b>' + esc(p.model) + '</b><span class="s">' + (p.maker && p.maker !== '광일체어' ? '<span class="m">' + esc(p.maker) + '</span><br>' : '') + esc(p.nm) + (p.ex ? ' · ' + esc(p.ex) : '') + '<br>' + (p.nosize ? '규격 확인 필요' : p.w + '×' + p.d + '×' + p.h) + '</span><br><span class="p">' + fmt(p.pr) + '원</span></div>';
+  }
+  function setSrc(v) {
+    SRC = v;
+    Array.prototype.forEach.call(document.querySelectorAll('.src button'), function (b) { b.classList.toggle('on', b.getAttribute('data-src') === v); });
+    catEl.style.display = v === 'kw' ? '' : 'none';
+    cat2.style.display = sort2.style.display = qGo.style.display = v === 'all' ? '' : 'none';
+    qEl.placeholder = v === 'kw' ? '검색: 모델명, 품명, 크기(예: 1800), 식별번호' : '제조사·모델명·크기 또는 식별번호 8자리 (Enter)';
+    listEl.scrollTop = 0; renderList();
+  }
+  Array.prototype.forEach.call(document.querySelectorAll('.src button'), function (b) { b.onclick = function () { setSrc(b.getAttribute('data-src')); }; });
+  function remoteSearch(more) {
+    if (!ONLINE) { RM.err = '나라장터 전체 가구 검색은 웹사이트(g2b-quote.onrender.com/layout)에서 열었을 때만 됩니다.'; renderList(); return; }
+    var q = qEl.value.trim(), code = cat2.value, key = q + '|' + code + '|' + sort2.value;
+    if (/^\d{8}$/.test(q)) {   // 식별번호로 바로
+      RM.busy = true; RM.err = ''; renderList();
+      fetchItem(q).then(function (p) { RM.busy = false; RM.key = key; RM.items = p ? [p] : []; RM.total = RM.items.length; RM.page = 1; RM.err = p ? '' : '나라장터 쇼핑몰에 없는 식별번호입니다.'; renderList(); });
+      return;
+    }
+    if (!q && !code) { RM.err = '가구 품명을 고르거나 검색어를 넣어 주세요.'; RM.items = []; renderList(); return; }
+    if (!more || key !== RM.key) { RM.key = key; RM.items = []; RM.page = 0; RM.total = 0; }
+    RM.busy = true; RM.err = ''; renderList();
+    var page = RM.page + 1;
+    fetch('/api/g2b_search?q=' + encodeURIComponent(q) + '&cat=' + code + '&sort=' + sort2.value + '&page=' + page)
+      .then(function (r) { return r.json(); })
+      .then(function (j) {
+        RM.busy = false; if (key !== RM.key) return;
+        if (!j.ok) { RM.err = j.error || '검색하지 못했습니다.'; renderList(); return; }
+        RM.page = page; RM.total = j.total;
+        j.items.forEach(function (it) { if (it.w || it.d) RM.items.push(addP(it)); });
+        if (!j.items.length) RM.total = RM.items.length;
+        renderList();
+      })
+      .catch(function () { RM.busy = false; RM.err = '나라장터에 연결하지 못했습니다. 잠시 뒤 다시 해 주세요.'; renderList(); });
+  }
   function renderList() {
+    var cnt = document.getElementById('count');
+    if (SRC === 'all') {
+      var hh = RM.items.map(card).join('');
+      if (RM.items.length && RM.page * 40 < RM.total && !RM.busy) hh += '<button id="more">더 불러오기 (나라장터 ' + fmt(RM.total) + '개 중 ' + RM.items.length + '개)</button>';
+      listEl.innerHTML = hh;
+      cnt.textContent = RM.busy ? '나라장터에서 불러오는 중입니다... (서버가 쉬고 있었다면 30초쯤 걸려요)' : RM.err ? RM.err : RM.items.length ? '나라장터 ' + fmt(RM.total) + '개 중 ' + RM.items.length + '개 · 부품은 뺐습니다 · 누르거나 끌어서 놓으세요' : (RM.key ? '찾은 가구가 없습니다. 다른 낱말로 찾아보세요.' : '가구 품명을 고르거나, 제조사·모델명·크기·식별번호를 넣고 Enter를 누르세요.');
+      var m2 = document.getElementById('more'); if (m2) m2.onclick = function () { remoteSearch(true); };
+      return;
+    }
     var q = qEl.value.trim().toLowerCase().split(/\s+/).filter(Boolean), cat = catEl.value;
     var res = ITEMS.filter(function (a) {
       if (cat && a[1] !== cat) return false;
       var s = (a[0] + ' ' + a[1] + ' ' + a[8] + ' ' + a[2] + ' ' + a[3] + '×' + a[4] + '×' + a[5] + ' ' + a[7]).toLowerCase();
       return q.every(function (w) { return s.indexOf(w) >= 0; });
     });
-    document.getElementById('count').textContent = res.length + '개 · 누르면 빈 자리에 놓이고, 끌어서 원하는 곳에 놓을 수도 있습니다';
-    var h = res.slice(0, shown).map(function (a) {
-      return '<div class="it" draggable="true" data-id="' + a[0] + '"><img loading="lazy" src="' + img(a[0]) + '" alt=""><b>' + esc(a[2]) + '</b><span class="s">' + esc(a[8]) + (a[7] ? ' · ' + esc(a[7]) : '') + '<br>' + a[3] + '×' + a[4] + '×' + a[5] + '</span><br><span class="p">' + fmt(a[6]) + '원</span></div>';
-    }).join('');
+    cnt.textContent = res.length + '개 · 누르면 빈 자리에 놓이고, 끌어서 원하는 곳에 놓을 수도 있습니다';
+    var h = res.slice(0, shown).map(function (a) { return card(P[a[0]]); }).join('');
     if (res.length > shown) h += '<button id="more">더 보기 (' + (res.length - shown) + '개 남음)</button>';
     listEl.innerHTML = h;
     var m = document.getElementById('more'); if (m) m.onclick = function () { shown += 120; renderList(); };
   }
-  qEl.oninput = catEl.onchange = function () { shown = 80; listEl.scrollTop = 0; renderList(); };
+  qEl.oninput = catEl.onchange = function () { if (SRC === 'all') return; shown = 80; listEl.scrollTop = 0; renderList(); };
+  qEl.addEventListener('keydown', function (ev) { if (ev.key === 'Enter' && SRC === 'all') remoteSearch(false); });
+  qGo.onclick = function () { remoteSearch(false); };
+  cat2.onchange = sort2.onchange = function () { listEl.scrollTop = 0; remoteSearch(false); };
   listEl.addEventListener('click', function (ev) { var it = ev.target.closest('.it'); if (it) addProduct(it.getAttribute('data-id')); });
   listEl.addEventListener('dragstart', function (ev) { var it = ev.target.closest('.it'); if (it) { ev.dataTransfer.setData('text/plain', it.getAttribute('data-id')); ev.dataTransfer.effectAllowed = 'copy'; } });
 
   // ---------- 방 설정, 저장 ----------
   var rn = document.getElementById('roomName'), rw = document.getElementById('rw'), rd = document.getElementById('rd');
-  function syncRoomInputs() { rn.value = S.name || ''; rw.value = S.W; rd.value = S.D; document.title = (S.name || '가구 배치도') + ' - 광일체어 가구 배치도'; }
+  function syncRoomInputs() { rn.value = S.name || ''; rw.value = S.W; rd.value = S.D; document.title = (S.name || '가구 배치도') + ' - 가구 배치도'; }
   syncRoomInputs();
   rn.onchange = function () { commit(); S.name = rn.value.trim(); syncRoomInputs(); draw(); };
   rw.onchange = rd.onchange = function () { commit(); S.W = Math.max(1000, +rw.value || S.W); S.D = Math.max(1000, +rd.value || S.D); syncRoomInputs(); fitView(); draw(); };
@@ -751,8 +826,8 @@ var IMGS = {"26313972":"/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAkGBwgHBgkIBwgKCgkLDRYP
             return worker.recognize(cv2, {}, { text:true, blocks:true }).then(function (out) {
               var syms = []; (out.data.blocks || []).forEach(function (bl) { bl.paragraphs.forEach(function (pg) { pg.lines.forEach(function (ln) { ln.words.forEach(function (wd) { wd.symbols.forEach(function (sy) { if (/\d/.test(sy.text)) syms.push(sy); }); }); }); }); });
               var read = syms.map(function (s) { return s.text; }).join('') || (out.data.text || '').replace(/\D/g, '');
-              res.boxes.push(mk(bx, matchId(read, syms), read));
-              msg('번호 읽는 중... ' + (n + 1) + '/' + boxes.length);
+              var first = (P[read] || read.length !== 8) ? Promise.resolve(P[read] ? read : null) : fetchItem(read).then(function (p) { return p ? read : null; });
+              return first.then(function (exact) { res.boxes.push(mk(bx, exact || matchId(read, syms), read)); msg('번호 읽는 중... ' + (n + 1) + '/' + boxes.length); });
             });
           });
         });
@@ -891,11 +966,11 @@ var IMGS = {"26313972":"/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAkGBwgHBgkIBwgKCgkLDRYP
       var p = P[b.id], info;
       if (p) info = '<b>' + esc(p.model) + '</b> ' + esc(p.cat) + '<br>' + p.w + '×' + p.d + '×' + p.h + (b.read && b.read !== b.id ? '<br><span class="bad">읽은 숫자 ' + esc(b.read) + ' → 가장 가까운 번호로 고침, 확인하세요</span>' : '');
       else if (!b.id) info = '<span class="bad">식별번호를 적어 주세요</span>';
-      else { var n = nearest(b.id); info = '<span class="bad">광일체어 목록에 없는 번호</span>' + (n ? '<br><button data-fix="' + i + '" data-id="' + n + '">' + n + ' (' + esc(P[n].model) + ')로 고치기</button>' : ''); }
+      else { var n = nearest(b.id); info = '<span class="bad">찾을 수 없는 번호' + (ONLINE ? '' : ' (광일체어 목록에 없음)') + '</span>' + (n ? '<br><button data-fix="' + i + '" data-id="' + n + '">' + n + ' (' + esc(P[n].model) + ')로 고치기</button>' : ''); }
       return '<div class="row' + (i === IM.sel ? ' on' : '') + '" data-row="' + i + '"><span class="key">' + (i + 1) + '</span><input data-i="' + i + '" inputmode="numeric" maxlength="8" value="' + esc(b.id) + '" placeholder="식별번호">' + (p ? '<img src="' + img(p.id) + '" alt="">' : '') + '<div class="info">' + info + '</div><button data-del="' + i + '" class="warn" title="삭제">✕</button></div>';
     }).join('') + TIPS;
     Array.prototype.forEach.call(L.querySelectorAll('input[data-i]'), function (inp) {
-      inp.oninput = function () { var i = +inp.getAttribute('data-i'); IM.boxes[i].id = inp.value.replace(/\D/g, ''); IM.boxes[i].read = ''; if (IM.boxes[i].id.length >= 8 || P[IM.boxes[i].id]) { IM.sel = i; renderImp(); var n = L.querySelector('input[data-i="' + (i + 1) + '"]') || L.querySelector('input[data-i="' + i + '"]'); if (n) n.focus(); } };
+      inp.oninput = function () { var i = +inp.getAttribute('data-i'); IM.boxes[i].id = inp.value.replace(/\D/g, ''); IM.boxes[i].read = ''; var v8 = IM.boxes[i].id; if (v8.length === 8 && !P[v8]) { fetchItem(v8).then(function (p) { if (p && IM.boxes[i] && IM.boxes[i].id === v8) renderImp(); }); } if (IM.boxes[i].id.length >= 8 || P[IM.boxes[i].id]) { IM.sel = i; renderImp(); var n = L.querySelector('input[data-i="' + (i + 1) + '"]') || L.querySelector('input[data-i="' + i + '"]'); if (n) n.focus(); } };
       inp.onfocus = function () { var i = +inp.getAttribute('data-i'); if (IM.sel !== i) { IM.sel = i; var c = cx2; renderImpNoList(); } };
     });
     L.onclick = function (ev) {
@@ -918,7 +993,7 @@ var IMGS = {"26313972":"/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAkGBwgHBgkIBwgKCgkLDRYP
     S.W = W; S.D = D;
     good.forEach(function (b) {
       var p = P[b.id], bw = (b.x1 - b.x0) * sx, bh = (b.y1 - b.y0) * sy;
-      var o = { u:uidN++, k:'p', id:p.id, w:p.w, d:p.d, h:p.h, r:0, x:0, y:0 };
+      var o = { u:uidN++, k:'p', r:0, x:0, y:0 }; setProd(o, p);
       if (p.w !== p.d && ((bw >= bh) !== (p.w >= p.d))) o.r = 90;
       var cx = ((b.x0 + b.x1) / 2 - rr.x0) * sx, cy = ((b.y0 + b.y1) / 2 - rr.y0) * sy;
       var hw = fw(o) / 2, hh = fh(o) / 2;
