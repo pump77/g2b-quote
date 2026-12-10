@@ -809,7 +809,12 @@ var IMGS = {"26313972":"/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAkGBwgHBgkIBwgKCgkLDRYP
       var g = new T.Group(), w = o.w, d = o.d, h = o.h || 700, x = -w / 2, y = -d / 2;
       if (o.k === 'box') { B(g, x, y, w, d, 0, h, /파티션/.test(o.name) ? mat.part : mat.box); if (/파티션/.test(o.name)) B(g, x, y, w, d, h - 30, 30, mat.alu); }
       else if (o.k === 'col') B(g, x, y, w, d, 0, 2400, mat.col);
-      else if (o.k === 'door') { B(g, x, y, 40, d, 0, 2050, mat.door); }
+      else if (o.k === 'door') {   // 닫힌 문: 벽 면(평면에서 문틀 쪽 = 아래 변)에 붙임
+        var fy = -y - 50;
+        B(g, x - 60, fy - 10, 60, 60, 0, 2110, mat.alu); B(g, -x, fy - 10, 60, 60, 0, 2110, mat.alu); B(g, x - 60, fy - 10, w + 120, 60, 2050, 60, mat.alu);
+        B(g, x, fy, w, 45, 0, 2050, mat.door);
+        B(g, -x - 110, fy - 30, 20, 30, 980, 120, mat.steel);
+      }
       else if (o.k === 'win') { B(g, x, y, w, d, 900, h, mat.glass); }
       else {
         var p = P[o.id], kd = kindOf(p.cat);
@@ -843,7 +848,8 @@ var IMGS = {"26313972":"/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAkGBwgHBgkIBwgKCgkLDRYP
       [[0, -100, W, 100, 0, -1], [0, D, W, 100, 0, 1], [-100, -100, 100, D + 200, -1, 0], [W, -100, 100, D + 200, 1, 0]].forEach(function (a) {
         var m = B(root, a[0], a[1], a[2], a[3], 0, 2400, mat.wall); m.castShadow = false; m.userData.n = [a[4], a[5]]; walls.push(m);
       });
-      S.o.forEach(function (o) { if (o.k === 'p' && !P[o.id]) return; var g = furn(o); root.add(g); if (o.k === 'win') { g.userData.n = o.y < D / 2 ? [0, -1] : [0, 1]; if (Math.abs(o.x) < 200 || Math.abs(o.x - W) < 200) g.userData.n = [o.x < W / 2 ? -1 : 1, 0]; walls.push(g); } });
+      S.o.forEach(function (o) { if (o.k === 'p' && !P[o.id]) return; var g = furn(o); root.add(g); if (o.k === 'win') { g.userData.n = o.y < D / 2 ? [0, -1] : [0, 1]; if (Math.abs(o.x) < 200 || Math.abs(o.x - W) < 200) g.userData.n = [o.x < W / 2 ? -1 : 1, 0]; walls.push(g); }
+        if (o.k === 'door') { var rr = ((o.r % 360) + 360) % 360, nx = Math.round(-Math.sin(rr * Math.PI / 180)), ny = Math.round(Math.cos(rr * Math.PI / 180)); g.userData.n = [nx, ny]; walls.push(g); } });
       var R = Math.max(W, D) / 1000; sun.position.set(W / 2000 - R * 0.4, R * 1.6, D / 2000 - R * 0.9); sun.target.position.set(W / 2000, 0, D / 2000);
       v3.render();
     };
