@@ -69,6 +69,15 @@
   .qrow { display:flex; gap:6px; } .qrow #q { flex:1; } .qrow button { margin-bottom:6px; }
   .it .m { color:#8a5a00; }
   #count { color:var(--sub); font-size:12px; margin:0 0 6px; }
+  .listRow { display:flex; gap:6px; }
+  .listRow #list { flex:1; }
+  #lbar { width:14px; flex:none; background:#eef1f4; border-radius:7px; position:relative; cursor:pointer; touch-action:none; }
+  #lthumb { position:absolute; left:2px; right:2px; top:0; min-height:40px; background:#9aa5b1; border-radius:5px; cursor:grab; }
+  #lbar:hover #lthumb, #lthumb.on { background:#5b6770; }
+  #list::-webkit-scrollbar { width:14px; }
+  #list::-webkit-scrollbar-track { background:#eef1f4; border-radius:7px; }
+  #list::-webkit-scrollbar-thumb { background:#9aa5b1; border-radius:7px; border:2px solid #eef1f4; }
+  #list::-webkit-scrollbar-thumb:hover { background:#5b6770; }
   #list { height:calc(100vh - 372px); min-height:300px; overflow-y:auto; display:grid; grid-template-columns:1fr 1fr; gap:6px; align-content:start; }
   .it { border:1px solid var(--line); border-radius:8px; padding:5px; cursor:pointer; background:#fff; font-size:12px; line-height:1.35; }
   .it:hover { border-color:var(--blue); background:#f2f6ff; }
@@ -172,7 +181,7 @@
       <select id="cat2" style="display:none"></select>
       <select id="sort2" style="display:none"><option value="">정렬: 기본</option><option value="asc">낮은 가격부터</option><option value="desc">높은 가격부터</option></select>
       <p id="count"></p>
-      <div id="list"></div>
+      <div class="listRow"><div id="lbar" title="끌어서 목록 내리기"><div id="lthumb"></div></div><div id="list"></div></div>
     </div>
   </aside>
 </div>
@@ -648,6 +657,26 @@ var IMGS = {"26313972":"/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAkGBwgHBgkIBwgKCgkLDRYP
     var c = {}; ITEMS.forEach(function (a) { c[a[1]] = (c[a[1]] || 0) + 1; });
     var cats = Object.keys(c).sort(function (a, b) { return c[b] - c[a]; });
     catEl.innerHTML = '<option value="">전체 품명 (' + ITEMS.length + ')</option>' + cats.map(function (k) { return '<option value="' + esc(k) + '">' + esc(k) + ' (' + c[k] + ')</option>'; }).join('');
+  })();
+  (function () {   // 목록 왼쪽 스크롤 막대 (오른쪽 막대와 같이 움직임)
+    var bar = document.getElementById('lbar'), th = document.getElementById('lthumb'), L = listEl;
+    function sync() {
+      var H = bar.clientHeight, sh = L.scrollHeight, ch = L.clientHeight;
+      bar.style.height = ch + 'px'; H = ch;
+      if (sh <= ch + 1) { th.style.display = 'none'; return; }
+      th.style.display = ''; var h = Math.max(40, H * ch / sh); th.style.height = h + 'px';
+      th.style.top = ((H - h) * L.scrollTop / (sh - ch)) + 'px';
+    }
+    L.addEventListener('scroll', sync); window.addEventListener('resize', sync);
+    new MutationObserver(function () { setTimeout(sync, 0); }).observe(L, { childList:true, subtree:true });
+    L.addEventListener('load', sync, true);
+    var d = null;
+    th.addEventListener('pointerdown', function (e) { e.stopPropagation(); e.preventDefault(); th.setPointerCapture(e.pointerId); th.classList.add('on'); d = { y:e.clientY, s:L.scrollTop }; });
+    th.addEventListener('pointermove', function (e) { if (!d) return; var H = bar.clientHeight, h = th.offsetHeight; L.scrollTop = d.s + (e.clientY - d.y) * (L.scrollHeight - L.clientHeight) / Math.max(1, H - h); });
+    th.addEventListener('pointerup', function () { d = null; th.classList.remove('on'); });
+    bar.addEventListener('pointerdown', function (e) { if (e.target !== bar) return; var r = th.getBoundingClientRect(); L.scrollTop += (e.clientY < r.top ? -1 : 1) * L.clientHeight * 0.9; });
+    bar.addEventListener('wheel', function (e) { e.preventDefault(); L.scrollTop += e.deltaY; }, { passive:false });
+    setTimeout(sync, 0); window.__lsync = sync;
   })();
   var SRC = 'kw', RM = { key:'', items:[], total:0, page:0, busy:false, err:'' };
   var cat2 = document.getElementById('cat2'), sort2 = document.getElementById('sort2'), qGo = document.getElementById('qGo');
