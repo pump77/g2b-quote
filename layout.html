@@ -167,7 +167,7 @@
       <p class="legend noprint">가구 끌어서 옮기기 · 오른쪽 목록에서 누르거나 끌어다 놓기 · 선택 후 <b>R</b> 회전, <b>Delete</b> 삭제, <b>D</b> 복제, 화살표 10mm(Shift 100mm) 이동 · 벽·다른 가구 모서리에 자동으로 붙음 · 휠로 확대/축소, 빈 곳을 끌면 화면 이동 · <b>초록 숫자</b> = 선택한 가구와 벽·가구 사이 거리</p>
     </div>
     <div class="card" id="card3d">
-      <h2>투시도 (3D) <button id="btn3d" class="noprint">3D로 보기</button><span class="legend noprint" id="hint3d">마우스로 끌어서 돌리고, 휠로 확대/축소</span></h2>
+      <h2>투시도 (3D) <button id="btn3d" class="noprint">3D로 보기</button><button id="wall3d" class="noprint" style="display:none">벽 숨기기</button><span class="legend noprint" id="hint3d">마우스로 끌어서 돌리고, 휠로 확대/축소</span></h2>
       <div id="view3d"></div>
       <img id="shot3d" class="printOnly" alt="">
     </div>
@@ -797,13 +797,13 @@ var IMGS = {"26313972":"/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAkGBwgHBgkIBwgKCgkLDRYP
   var v3 = null;
   document.getElementById('btn3d').onclick = function () {
     var b = this;
-    if (v3 && v3.on) { v3.on = false; document.getElementById('view3d').style.display = 'none'; b.textContent = '3D로 보기'; return; }
+    if (v3 && v3.on) { v3.on = false; document.getElementById('view3d').style.display = 'none'; document.getElementById('wall3d').style.display = 'none'; b.textContent = '3D로 보기'; return; }
     if (!window.THREE) { toast('이 컴퓨터에서는 3D를 그릴 수 없습니다'); return; }
-    try { start3d(); b.textContent = '3D 닫기'; } catch (e) { toast('이 컴퓨터에서는 3D를 그릴 수 없습니다'); }
+    try { start3d(); b.textContent = '3D 닫기'; } catch (e) { if (window.console) console.log('3D 오류', e && e.stack); toast('이 컴퓨터에서는 3D를 그릴 수 없습니다'); }
   };
   function start3d() {
     var holder = document.getElementById('view3d'); holder.style.display = 'block';
-    if (v3) { v3.on = true; v3.size(); v3.build(); return; }
+    if (v3) { v3.on = true; document.getElementById('wall3d').style.display = ''; v3.size(); v3.build(); return; }
     var T = THREE, r = new T.WebGLRenderer({ antialias:true, alpha:true, preserveDrawingBuffer:true });
     r.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2)); r.shadowMap.enabled = true; r.shadowMap.type = T.PCFSoftShadowMap;
     r.outputEncoding = T.sRGBEncoding; holder.appendChild(r.domElement);
@@ -844,7 +844,26 @@ var IMGS = {"26313972":"/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAkGBwgHBgkIBwgKCgkLDRYP
     }
     function B(parent, x, y, w, d, z, h, m) {   // mm, 평면 x,y = 왼쪽 위 / 3D: x→x, y→z
       var o = new T.Mesh(new T.BoxGeometry(Math.max(w, 1) / 1000, Math.max(h, 1) / 1000, Math.max(d, 1) / 1000), m);
-      o.position.set((x + w / 2) / 1000, (z + h / 2) / 1000, (y + d / 2) / 1000); o.castShadow = true; o.receiveShadow = true; parent.add(o); return o;
+      o.position.set((x + w / 2) / 1000, (z + h / 2) / 1000, (y + d / 2) / 1000); o.castShadow = true; o.receiveShadow = true; parent.add(o);
+      if (m !== mat.floor && m !== mat.wall && m !== mat.glass) o.add(new T.LineSegments(new T.EdgesGeometry(o.geometry), LINE));   // 테두리 선 (도면 느낌)
+      return o;
+    }
+    var LINE = new T.LineBasicMaterial({ color:0x2a2f35, transparent:true, opacity:0.55 }), GRAY = M(0x8d949b, 0.7), FRAME = M(0x9aa1a8, 0.5, 0.2), HANDLE = M(0x5c636a, 0.4, 0.5);
+    function tiles() {   // 바닥 타일 그림
+      var c = document.createElement('canvas'); c.width = c.height = 256; var x = c.getContext('2d');
+      x.fillStyle = '#cdb99a'; x.fillRect(0, 0, 256, 256); x.strokeStyle = '#a8957a'; x.lineWidth = 3; x.strokeRect(1.5, 1.5, 253, 253);
+      var t = new T.CanvasTexture(c); t.wrapS = t.wrapT = T.RepeatWrapping; t.encoding = T.sRGBEncoding; t.anisotropy = 8; return t;
+    }
+    mat.floor.map = tiles(); mat.floor.color.set(0xffffff);
+    function panel(g, x, y, w, d, h, fab) {   // 칸막이: 천 판 + 회색 틀
+      var f = 35;
+      B(g, x + f, y + 4, w - 2 * f, d - 8, 60, h - 60 - f, fab);
+      B(g, x, y, f, d, 0, h, FRAME); B(g, x + w - f, y, f, d, 0, h, FRAME); B(g, x, y, w, d, h - f, f, FRAME); B(g, x + f, y, w - 2 * f, d, 0, 60, FRAME);
+    }
+    function drawers(g, x, y, w, d, h, body, n) {   // 서랍장: 몸통 + 서랍 앞판 + 손잡이 (앞 = +y)
+      B(g, x, y, w, d - 18, 40, h - 40, body); B(g, x + 20, y + 20, w - 40, d - 60, 0, 40, mat.dark);
+      var top = h - 10, hs = n === 3 ? [0.22, 0.22, 0.56] : Array.apply(null, Array(n)).map(function () { return 1 / n; }), z = top;
+      hs.forEach(function (f) { var hh = (h - 50) * f; z -= hh; B(g, x + 8, -y - 18, w - 16, 16, z + 4, hh - 8, body); B(g, -w * 0.15, -y - 2, w * 0.3, 14, z + hh - 50, 18, HANDLE); });
     }
     function C(parent, cx, cy, r, z, h, m, seg) {   // 원기둥 (mm, 중심)
       var o = new T.Mesh(new T.CylinderGeometry(r / 1000, r / 1000, Math.max(h, 1) / 1000, seg || 14), m);
@@ -909,7 +928,7 @@ var IMGS = {"26313972":"/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAkGBwgHBgkIBwgKCgkLDRYP
     }
     function furn(o) {   // 가구 하나: 중심 기준 그룹, 회전
       var g = new T.Group(), w = o.w, d = o.d, h = o.h || 700, x = -w / 2, y = -d / 2;
-      if (o.k === 'box') { B(g, x, y, w, d, 0, h, /파티션/.test(o.name) ? mat.part : mat.box); if (/파티션/.test(o.name)) B(g, x, y, w, d, h - 30, 30, mat.alu); }
+      if (o.k === 'box') { if (/파티션/.test(o.name)) panel(g, x, y, w, d, h, mat.part); else B(g, x, y, w, d, 0, h, mat.box); }
       else if (o.k === 'col') B(g, x, y, w, d, 0, 2400, mat.col);
       else if (o.k === 'door') {   // 닫힌 문: 벽 면(평면에서 문틀 쪽 = 아래 변)에 붙임
         var fy = -y - 50;
@@ -921,6 +940,8 @@ var IMGS = {"26313972":"/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAkGBwgHBgkIBwgKCgkLDRYP
       else {
         var p = P[o.id], kd = kindOf(p.cat);
         if (kd === 'chair') { chair3d(g, p, w, d, h);
+        } else if (kd === 'part') { panel(g, x, y, w, d, h, mat.part);
+        } else if (kd === 'store' && /서랍/.test(p.cat) && h < 1000) { drawers(g, x, y, w, d, h, photo(p.id).side, h > 700 ? 4 : 3);
         } else if (kd === 'store') {
           var ph = photo(p.id), bx = B(g, x, y, w, d, 0, h, ph.side);
           bx.material = [ph.side, ph.side, ph.side, ph.side, ph.front, ph.side];   // 앞면(+z)에 제품 사진
@@ -929,9 +950,24 @@ var IMGS = {"26313972":"/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAkGBwgHBgkIBwgKCgkLDRYP
           var tm = photo(p.id).top;
           if (/카운터|강연대|교탁/.test(p.cat)) { var phs = photo(p.id); B(g, x, y + 30, w, d - 30, 0, h - 30, phs.side).material = [phs.side, phs.side, phs.side, phs.side, phs.front, phs.side]; B(g, x, y, w, d, h - 30, 30, tm); g.rotation.y = -o.r * Math.PI / 180; g.position.set(o.x / 1000, 0, o.y / 1000); return g; }
           if (/열람대/.test(p.cat)) { B(g, x, y, w, 40, 720, Math.max(300, h - 720), mat.part); B(g, x, y, 25, d, 720, Math.max(300, h - 720) * 0.8, mat.part); B(g, -x - 25, y, 25, d, 720, Math.max(300, h - 720) * 0.8, mat.part); h = Math.min(h, 740); }
-          B(g, x, y, w, d, h - 28, 28, tm);
-          B(g, x + 20, y + 30, 30, d - 60, 0, h - 28, mat.steel); B(g, -x - 50, y + 30, 30, d - 60, 0, h - 28, mat.steel);
-          if (w > 1000) B(g, x + 50, y + d * 0.15, w - 100, 16, 250, h - 300, mat.steel);
+          var th = 28, lh = h - th;
+          if (/책상|실험대|실습대|카운터/.test(p.cat) && !/수강|회의|식탁|응접/.test(p.cat)) {   // 사무용 책상: 판 다리 + 가림판
+            var L = d >= 1000 && w >= 1200 && /[LR]$/.test(p.model || '');   // ㄱ자 책상
+            if (L) {
+              var md = Math.min(800, d * 0.62), rw = Math.min(600, w * 0.36);
+              B(g, x, -y - md, w, md, lh, th, tm); B(g, -x - rw, y, rw, d - md, lh, th, tm);
+              B(g, x + 10, -y - md + 20, 25, md - 40, 0, lh, GRAY); B(g, -x - 35, y + 20, 25, d - 40, 0, lh, GRAY);
+              B(g, x + 35, -y - 40, w - 70, 18, 120, lh - 120, GRAY); B(g, -x - rw + 10, y + 20, 25, d - md - 20, 0, lh, GRAY);
+            } else {
+              B(g, x, y, w, d, lh, th, tm);
+              B(g, x + 10, y + 20, 25, d - 40, 0, lh, GRAY); B(g, -x - 35, y + 20, 25, d - 40, 0, lh, GRAY);
+              B(g, x + 35, -y - 60, w - 70, 18, 120, lh - 120, GRAY);
+            }
+          } else {   // 탁자: 상판 + 다리 4개
+            B(g, x, y, w, d, lh, th, tm);
+            [[1, 1], [-1, 1], [1, -1], [-1, -1]].forEach(function (q) { B(g, q[0] * (w / 2 - 70) - 22, q[1] * (d / 2 - 70) - 22, 44, 44, 0, lh, mat.steel); });
+            if (w > 1400) B(g, x + 90, -15, w - 180, 30, lh - 90, 60, mat.steel);
+          }
         }
       }
       g.rotation.y = -o.r * Math.PI / 180; g.position.set(o.x / 1000, 0, o.y / 1000); return g;
@@ -940,7 +976,7 @@ var IMGS = {"26313972":"/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAkGBwgHBgkIBwgKCgkLDRYP
     v3.build = function () {
       while (root.children.length) { var c = root.children.pop(); c.traverse(function (m) { if (m.geometry) m.geometry.dispose(); }); }
       walls = [];
-      var W = S.W, D = S.D, f = B(root, 0, 0, W, D, -20, 20, mat.floor); f.castShadow = false;
+      var W = S.W, D = S.D, f = B(root, -600, -600, W + 1200, D + 1200, -20, 20, mat.floor); f.castShadow = false; mat.floor.map.repeat.set((W + 1200) / 600, (D + 1200) / 600);
       [[0, -100, W, 100, 0, -1], [0, D, W, 100, 0, 1], [-100, -100, 100, D + 200, -1, 0], [W, -100, 100, D + 200, 1, 0]].forEach(function (a) {
         var m = B(root, a[0], a[1], a[2], a[3], 0, 2400, mat.wall); m.castShadow = false; m.userData.n = [a[4], a[5]]; walls.push(m);
       });
@@ -955,7 +991,7 @@ var IMGS = {"26313972":"/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAkGBwgHBgkIBwgKCgkLDRYP
       cam.position.set(cx + R * Math.sin(v3.az) * Math.cos(v3.el), R * Math.sin(v3.el), cz + R * Math.cos(v3.az) * Math.cos(v3.el));
       cam.lookAt(cx, 0.5, cz);
       var vx = Math.sin(v3.az), vz = Math.cos(v3.az);
-      walls.forEach(function (m) { var n = m.userData.n; m.visible = n[0] * vx + n[1] * vz < 0.15; });
+      walls.forEach(function (m) { var n = m.userData.n; m.visible = !v3.noWall && n[0] * vx + n[1] * vz < 0.15; });
       r.render(scene, cam);
     };
     v3.size = function () { var w = holder.clientWidth, h = holder.clientHeight; r.setSize(w, h); cam.aspect = w / h; cam.updateProjectionMatrix(); };
@@ -966,6 +1002,8 @@ var IMGS = {"26313972":"/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAkGBwgHBgkIBwgKCgkLDRYP
     holder.addEventListener('pointerup', function () { dg = null; });
     holder.addEventListener('wheel', function (e) { e.preventDefault(); v3.zoom = Math.max(0.35, Math.min(2.5, v3.zoom * (e.deltaY > 0 ? 1.1 : 1 / 1.1))); v3.render(); }, { passive:false });
     v3.build();
+    var wb = document.getElementById('wall3d'); wb.style.display = '';
+    wb.onclick = function () { v3.noWall = !v3.noWall; wb.textContent = v3.noWall ? '벽 보이기' : '벽 숨기기'; v3.render(); };
   }
 
 
