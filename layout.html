@@ -134,10 +134,10 @@
   <button id="helpBtn" class="helpBtn">📖 사용 방법</button>
   <button id="undo" title="Ctrl+Z">↶ 되돌리기</button>
   <button id="newRoom" class="warn">새 방</button>
-  <button id="save">파일로 저장</button>
-  <button id="load">파일 불러오기</button>
+  <button id="save" title="나중에 이 화면에서 다시 열어 고칠 수 있는 작업 파일(.json)입니다. PDF가 아닙니다. PDF는 인쇄하기 → PDF로 저장">작업 저장 (다시 열기용)</button>
+  <button id="load" title="작업 저장으로 만든 .json 파일을 열어 이어서 고칩니다">작업 불러오기</button>
   <input type="file" id="file" accept=".json,application/json" hidden>
-  <button id="print" class="main">인쇄하기</button>
+  <button id="print" class="main" title="A4 인쇄, 또는 인쇄 창에서 PDF로 저장">인쇄 · PDF 저장</button>
 </header>
 
 <div class="wrap">
@@ -221,12 +221,13 @@
     <li><b>3D로 보기</b>: 마우스로 끌어서 돌리고, 휠로 확대합니다.</li>
     <li>아래 <b>물품 목록</b>에 사진·식별번호·규격·수량·나라장터 단가와 합계가 자동으로 나옵니다.</li>
     <li><b>견적서용 번호 복사</b>를 누르면 "식별번호 수량" 목록이 복사돼 견적서 화면에 바로 붙여 넣을 수 있습니다. <b>엑셀(CSV) 저장</b>도 됩니다.</li>
-    <li><b>인쇄하기</b>: 평면도와 물품 목록(3D를 열어 두었으면 3D 그림도)이 A4로 나옵니다. PDF로 저장하려면 인쇄 창에서 "PDF로 저장"을 고르세요.</li>
+    <li><b>인쇄 · PDF 저장</b>: 평면도와 물품 목록(3D를 열어 두었으면 3D 그림도)이 A4로 나옵니다. PDF로 저장하려면 인쇄 창에서 "PDF로 저장"을 고르세요.</li>
   </ul>
   <h4>6. 저장하기</h4>
   <ul>
     <li>작업은 이 컴퓨터 브라우저에 자동으로 기억됩니다.</li>
-    <li>보관하거나 다른 컴퓨터에서 열려면 <b>파일로 저장</b> → 나중에 <b>파일 불러오기</b>.</li>
+    <li><b>작업 저장 (다시 열기용)</b>은 <b>PDF가 아닙니다.</b> 나중에 이 화면에서 다시 열어 고칠 수 있는 작업 파일(<b>.json</b>)이 컴퓨터에 받아집니다. 다시 열 때는 <b>작업 불러오기</b>를 누르고 그 파일을 고르세요.</li>
+    <li>고객에게 보내거나 출력할 <b>PDF</b>가 필요하면 <b>인쇄 · PDF 저장</b>을 누르고, 인쇄 창의 대상(프린터)에서 <b>"PDF로 저장"</b>을 고른 뒤 저장을 누르세요.</li>
   </ul>
   <div class="tip">💡 처음 접속하면 서버가 깨어나느라 30초~1분쯤 걸릴 수 있습니다. 나라장터 검색이 안 되면 잠시 뒤 다시 해 보세요.</div>
 </div></div>
@@ -730,7 +731,7 @@ var IMGS = {"26313972":"/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAkGBwgHBgkIBwgKCgkLDRYP
     toast('방을 비웠습니다. 가로·세로를 입력하세요 (되돌리기 가능)');
   };
   document.getElementById('undo').onclick = undo;
-  document.getElementById('save').onclick = function () { download(new Blob([snapshot()], { type:'application/json' }), (S.name || '배치도') + '.json'); };
+  document.getElementById('save').onclick = function () { download(new Blob([snapshot()], { type:'application/json' }), (S.name || '배치도') + '_작업파일.json'); toast('작업 파일(.json)을 저장했습니다. PDF는 "인쇄 · PDF 저장"으로 만드세요'); };
   var fileEl = document.getElementById('file');
   document.getElementById('load').onclick = function () { fileEl.click(); };
   fileEl.onchange = function () {
