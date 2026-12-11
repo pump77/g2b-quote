@@ -167,7 +167,7 @@
       <p class="legend noprint">가구 끌어서 옮기기 · 오른쪽 목록에서 누르거나 끌어다 놓기 · 선택 후 <b>R</b> 회전, <b>Delete</b> 삭제, <b>D</b> 복제, 화살표 10mm(Shift 100mm) 이동 · 벽·다른 가구 모서리에 자동으로 붙음 · 휠로 확대/축소, 빈 곳을 끌면 화면 이동 · <b>초록 숫자</b> = 선택한 가구와 벽·가구 사이 거리</p>
     </div>
     <div class="card" id="card3d">
-      <h2>투시도 (3D) <button id="btn3d" class="noprint">3D로 보기</button><button id="wall3d" class="noprint" style="display:none">벽 숨기기</button><button id="quality3d" class="noprint" style="display:none">고품질</button><button id="save3d" class="noprint" style="display:none">3D 이미지 저장</button><span class="legend noprint" id="hint3d">마우스로 끌어서 돌리고, 휠로 확대/축소</span></h2>
+      <h2>투시도 (3D) <button id="btn3d" class="noprint">3D로 보기</button><button id="wall3d" class="noprint" style="display:none">벽 숨기기</button><button id="quality3d" class="noprint" style="display:none">일반 품질</button><button id="save3d" class="noprint" style="display:none">3D 이미지 저장</button><span class="legend noprint" id="hint3d">마우스로 끌어서 돌리고, 휠로 확대/축소</span></h2>
       <div id="view3d"></div>
       <img id="shot3d" class="printOnly" alt="">
     </div>
@@ -825,13 +825,13 @@ var IMGS = {"26313972":"/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAkGBwgHBgkIBwgKCgkLDRYP
     var sun = new T.DirectionalLight(0xfff2dc, 1.35); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.00015; sun.shadow.normalBias = 0.015; sun.shadow.radius = 3;
     var sc = sun.shadow.camera; sc.left = sc.bottom = -12; sc.right = sc.top = 12; sc.far = 60; scene.add(sun); scene.add(sun.target);
     function M(c, ro, me) { return new T.MeshStandardMaterial({ color:c, roughness:ro == null ? 0.8 : ro, metalness:me || 0 }); }
-    var mat = { floor:M(0xd9c7a4, 0.6), wall:M(0xcfd4d9, 0.95), col:M(0xb6bcc2, 0.9), top:M(0xe4e6e8, 0.55), wood:M(0xdcc08a, 0.6), steel:M(0x8b939a, 0.5, 0.3),
-      chair:M(0x2b3036, 0.85), fchair:M(0x5d6874, 0.8), dark:M(0x23272b, 0.7), part:M(0x4f7acb, 0.9), alu:M(0xdfe3e6, 0.3, 0.7), box:M(0xc9d6e5, 0.8),
-      door:M(0xb88a57, 0.6), glass:new T.MeshStandardMaterial({ color:0xc4e3f8, roughness:0.1, emissive:0x9fd0ef, emissiveIntensity:0.35, transparent:true, opacity:0.85 }), bed:M(0xdbe8f5, 0.9) };
+    var mat = { floor:M(0xcfbc9f, 0.82), wall:M(0xd9dee3, 0.98), col:M(0xaeb5bc, 0.96), top:M(0xe2e6ea, 0.78), wood:M(0xd1b684, 0.72), steel:M(0x8b939a, 0.62, 0.22),
+      chair:M(0x2b3036, 0.9), fchair:M(0x5d6874, 0.86), dark:M(0x23272b, 0.82), part:M(0x4f7acb, 0.94), alu:M(0xcfd6dc, 0.48, 0.38), box:M(0xbac7d2, 0.88),
+      door:M(0xb88a57, 0.7), glass:new T.MeshStandardMaterial({ color:0xc4dde9, roughness:0.18, emissive:0x8fb8d3, emissiveIntensity:0.12, transparent:true, opacity:0.72 }), bed:M(0xd4e0ea, 0.95) };
     var walls = [], PH = {};
     function photo(id) {   // 제품 사진 → 앞면 그림 + 몸통 색 (무료, 브라우저 안에서)
       if (PH[id]) return PH[id];
-      var ph = PH[id] = { front:M(0xffffff, 0.6), side:M(0xdcc08a, 0.6), top:M(0xf1f2f3, 0.45), body:M(0x2b3036, 0.85) }, src = img(id);
+      var ph = PH[id] = { front:M(0xf6f7f8, 0.75), side:M(0xd0bb92, 0.72), top:M(0xe3e7ea, 0.78), body:M(0x2b3036, 0.9) }, src = img(id);
       if (!src) return ph;
       var im = new Image();
       im.onload = function () {
@@ -900,12 +900,34 @@ var IMGS = {"26313972":"/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAkGBwgHBgkIBwgKCgkLDRYP
       var o = new T.Mesh(new T.CylinderGeometry(r / 1000, r / 1000, len, 16), m); o.position.copy(a).add(b).multiplyScalar(0.5);
       o.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), b.clone().sub(a).normalize()); o.castShadow = true; parent.add(o); return o;
     }
+    function seatText(p) {
+      return [p.cat || '', p.nm || '', p.ex || '', p.model || '', p.maker || ''].join(' ').toLowerCase();
+    }
+    function seatMode(p, w, d, h) {
+      var txt = seatText(p), n = /([0-9]+)\s*인/.exec(txt); n = n ? +n[1] : 1;
+      var looksLong = w > d * 1.7, looksWide = w >= 1100, lowSeat = h > 0 && h < 620;
+      var sofaWord = /(소파|sofa|couch|응접|리셉션|reception|모듈|코너형|카우치)/.test(txt);
+      var sofaLike = sofaWord || (/(라운지|lounge|로비|lobby)/.test(txt) && !(n >= 2 && h > 0 && h < 650));   // 낮은 등받이 N인용(예: KGKS-402)은 빔 의자
+      var beamLike = /(연결|빔|beam|대기용|장의자|벤치|bench|공항|waiting)/.test(txt);
+      var taskLike = /(사무|업무|회전|메쉬|mesh|헤드|headrest|요추|팔걸이|의자\s*\(?사무\)?)/.test(txt);
+      var simpleChairLike = /(회의|강당|식당|학생|학습|교사용|접이식|folding|식탁)/.test(txt);
+      if (!sofaWord && n >= 2 && h > 0 && h < 650 && looksLong) return { mode:'beam', n:n };
+      if (sofaLike) return { mode:'sofa', n:n || 1 };
+      if (lowSeat && !taskLike && !simpleChairLike) return { mode:'stool', n:n || 1 };
+      if ((beamLike || /벤치|장의자/.test(txt) || ((n >= 2) && /대기|연결/.test(txt))) && !sofaLike) return { mode:'beam', n:Math.max(n || 2, 2) };
+      if (taskLike) return { mode:'task', n:1 };
+      if (simpleChairLike) return { mode:'simple', n:1 };
+      if ((n >= 2 && looksLong && looksWide) && !taskLike && !simpleChairLike) return { mode:'sofa', n:n };
+      if (catEq(p,'라운지용의자') && w >= 650) return { mode:'sofa', n:1 };
+      return { mode:'task', n:1 };
+    }
+    function catEq(p, v) { return (p.cat || '').toLowerCase() === String(v).toLowerCase(); }
+
     function chair3d(g, p, w, d, h) {   // 의자 종류별 모양 (앞 = +y)
-      var cm = photo(p.id).body, cat = p.cat, txt = p.nm + ' ' + (p.ex || ''), x = -w / 2, y = -d / 2;
+      var cm = photo(p.id).body, cat = p.cat, txt = [p.cat || '', p.nm || '', p.ex || '', p.model || ''].join(' '), x = -w / 2, y = -d / 2;
       g.userData.upholstery=cm;
-      var mN = /(\d+)\s*인/.exec(txt), n = mN ? +mN[1] : 1;
-      if (n < 2 && w > d * 2.2 && w > 1100) n = Math.max(2, Math.round(w / 520));
-      if (n >= 2 && !/소파/.test(cat + txt)) {   // 빔 연결 의자 (대기·라운지 N인용)
+      var seat = seatMode(p, w, d, h), n = seat.n;
+      if (seat.mode === 'beam') {   // 빔 연결 의자 (대기·연결의자 계열만)
         var sh = Math.min(450, Math.max(380, h < 600 ? h : 440)), sw = w / n, bk = h < 600 ? 330 : h - sh;
         B(g, x + 40, -20, w - 80, 60, sh - 150, 50, mat.alu);   // 가로 빔
         [x + 70, -x - 70].concat(n >= 4 ? [0] : []).forEach(function (lx) {   // 다리
@@ -920,7 +942,7 @@ var IMGS = {"26313972":"/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAkGBwgHBgkIBwgKCgkLDRYP
         }
         return;
       }
-      if (/소파/.test(cat + txt) || (cat === '라운지용의자' && w >= 650)) {   // 소파·1인 라운지
+      if (seat.mode === 'sofa') {   // 소파·라운지
         var sh2 = 420, ar = Math.min(150, w * 0.15);
         B(g, x, y, w, d, 80, sh2 - 160, cm); B(g, x + ar, y + 150, w - 2 * ar, d - 160, sh2 - 80, 80, cm);   // 받침·방석
         B(g, x, y, w, 160, 80, Math.max(h, 750) - 80, cm);   // 등받이
@@ -928,20 +950,20 @@ var IMGS = {"26313972":"/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAkGBwgHBgkIBwgKCgkLDRYP
         [[x + 40, y + 40], [-x - 40, y + 40], [x + 40, -y - 40], [-x - 40, -y - 40]].forEach(function (q) { C(g, q[0], q[1], 18, 0, 80, mat.dark); });
         return;
       }
-      if (/스툴/.test(cat) || h < 600) {   // 스툴
+      if (seat.mode === 'stool' || /스툴/.test(cat)) {   // 스툴
         var st = Math.max(400, h - 20);
         C(g, 0, 0, Math.min(w, d) * 0.45, st - 60, 60, cm, 24); C(g, 0, 0, 22, 60, st - 120, mat.alu); C(g, 0, 0, Math.min(w, d) * 0.38, 0, 25, mat.dark, 24);
         return;
       }
       var sh3 = Math.min(470, h * 0.48);
-      if (/접이식/.test(cat) || /회의|강당|식당|학생|대기/.test(txt)) {   // 다리 4개 의자
+      if (seat.mode === 'simple') {   // 회의·강당·학생·접이식
         B(g, x + w * 0.08, y + d * 0.12, w * 0.84, d * 0.8, sh3 - 50, 50, cm);
         var bkg = new T.Group(); bkg.userData.upholstery=cm; B(bkg, x + w * 0.1, -15, w * 0.8, 30, 0, (h - sh3) * 0.9, cm); bkg.position.set(0, (sh3 + 120) / 1000, (y + d * 0.12) / 1000); bkg.rotation.x = -0.12; g.add(bkg);
         [[1, 1], [-1, 1], [1, -1], [-1, -1]].forEach(function (s) { bar(g, s[0] * w * 0.36, s[1] * d * 0.36, 0, s[0] * w * 0.33, s[1] * d * 0.3, sh3 - 50, 11, mat.alu); });
         bar(g, x + w * 0.12, y + d * 0.14, sh3, x + w * 0.12, y + d * 0.1, sh3 + 200, 10, mat.alu); bar(g, -x - w * 0.12, y + d * 0.14, sh3, -x - w * 0.12, y + d * 0.1, sh3 + 200, 10, mat.alu);
         return;
       }
-      // 작업용 의자: 5발 바퀴 + 가스봉 + 좌판 + 등받이 + 팔걸이 (+ 머리받이)
+      // 기본값: 작업용 의자. 애매한 경우 억지로 연결의자/소파로 보내지 않고 안전한 기본 의자로 처리
       var R = Math.min(w, d) * 0.46;
       for (var k = 0; k < 5; k++) { var an = k * Math.PI * 2 / 5 + Math.PI / 2, ex = Math.cos(an) * R, ey = Math.sin(an) * R;
         bar(g, 0, 0, 70, ex, ey, 55, 16, mat.dark); var wheel = new T.Mesh(new T.CylinderGeometry(0.024,0.024,0.025,20),mat.dark); wheel.rotation.z=Math.PI/2; wheel.position.set(ex/1000,0.025,ey/1000); wheel.castShadow=true; g.add(wheel); }
@@ -1054,7 +1076,7 @@ var IMGS = {"26313972":"/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAkGBwgHBgkIBwgKCgkLDRYP
     holder.addEventListener('pointermove', function (e) { if (!dg) return; v3.az = dg.az - (e.clientX - dg.x) * 0.008; v3.el = Math.max(0.12, Math.min(1.45, dg.el + (e.clientY - dg.y) * 0.006)); v3.render(); });
     holder.addEventListener('pointerup', function () { dg = null; });
     holder.addEventListener('wheel', function (e) { e.preventDefault(); v3.zoom = Math.max(0.35, Math.min(2.5, v3.zoom * (e.deltaY > 0 ? 1.1 : 1 / 1.1))); v3.render(); }, { passive:false });
-    document.getElementById('quality3d').onclick=function(){v3.fast=!v3.fast; this.textContent=v3.fast?'일반 품질':'고품질'; r.setPixelRatio(v3.fast?1:Math.min(window.devicePixelRatio||1,2)); r.shadowMap.enabled=!v3.fast; v3.size(); v3.render();};
+    document.getElementById('quality3d').onclick=function(){v3.fast=!v3.fast; this.textContent=v3.fast?'고품질':'일반 품질'; r.setPixelRatio(v3.fast?1:Math.min(window.devicePixelRatio||1,2)); r.shadowMap.enabled=!v3.fast; v3.size(); v3.render();};
     document.getElementById('save3d').onclick=function(){v3.render(); var a=document.createElement('a');a.download='가구배치-3D.png';a.href=r.domElement.toDataURL('image/png');a.click();};
     v3.build();
     var wb = document.getElementById('wall3d'); wb.style.display = '';
