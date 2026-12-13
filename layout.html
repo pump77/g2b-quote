@@ -104,6 +104,10 @@
   td img { width:60px; height:60px; object-fit:contain; display:block; }
   .key { display:inline-block; min-width:24px; height:24px; line-height:24px; border-radius:12px; padding:0 5px; background:var(--ink); color:#fff; text-align:center; font-weight:700; font-size:13px; }
   h2 { font-size:16px; margin:0 0 8px; display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+  #card3d > h2 { justify-content:center; background:#eef4ff; border:1px solid #d3e0f7; border-radius:10px; padding:12px 14px; font-size:18px; margin-bottom:10px; }
+  #card3d > h2 button { font-size:15px; padding:7px 14px; }
+  #card3d > h2 #btn3d { background:#2456c8; color:#fff; border-color:#2456c8; font-weight:700; }
+  #card3d > h2 .legend { font-size:14px; }
   #view3d { width:100%; height:520px; display:none; border-radius:8px; overflow:hidden; background:linear-gradient(#f3f6fa,#dde4ec); cursor:grab; touch-action:none; }
   #toast { position:fixed; left:50%; bottom:28px; transform:translateX(-50%); background:#1f2933; color:#fff; padding:10px 18px; border-radius:8px; display:none; z-index:20; }
 
@@ -148,6 +152,7 @@
     #view3d { display:none !important; }
     #shot3d { display:block; width:100%; max-height:120mm; object-fit:contain; }
     #card3d { break-before:page; }
+    #card3d > h2 { background:none; border:none; padding:0; justify-content:flex-start; }
     #shotPrint { display:flex; flex-direction:column; align-items:center; gap:4mm; }
     #shotPrint img { display:block; width:100%; object-fit:contain; }
     #shotPrint.n1 img { max-height:235mm; } #shotPrint.n2 img { max-height:122mm; } #shotPrint.n3 img { max-height:82mm; }
