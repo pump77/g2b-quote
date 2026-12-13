@@ -811,7 +811,9 @@ var IMGS = {"26313972":"/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAkGBwgHBgkIBwgKCgkLDRYP
     if (!nrT) { nr.textContent = '한 번 더 누르면 비웁니다'; nrT = setTimeout(function () { nr.textContent = '새 방'; nrT = null; }, 3000); return; }
     clearTimeout(nrT); nrT = null; nr.textContent = '새 방';
     commit(); S = { name:'새 배치도', W:6000, D:5000, o:[], file:'', saved:'' }; sel = null; syncRoomInputs(); fitView(); draw();
-    toast('방을 비웠습니다. 가로·세로를 입력하세요 (되돌리기 가능)');
+    SHOTS.length = 0; renderShots(); if (v3 && v3.on) document.getElementById('btn3d').click();   // 3D 화면·담은 장면도 지움
+    var spx = document.getElementById('shotPrint'), shx = document.getElementById('shot3d'); spx.innerHTML = ''; shx.removeAttribute('src');
+    toast('방과 3D 작업을 비웠습니다. 가로·세로를 입력하세요');
   };
   document.getElementById('undo').onclick = undo;
   document.getElementById('save').onclick = function () { var fn = (S.name || '배치도') + '_작업파일'; S.saved = new Date().toISOString(); S.file = fn; persist(); showDoc(); download(new Blob([snapshot()], { type:'application/json' }), fn + '.json'); toast('작업 파일(.json)을 저장했습니다. PDF는 "인쇄·PDF"로 만드세요'); };
