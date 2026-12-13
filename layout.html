@@ -123,10 +123,18 @@
   #imp .top input[type=number] { width:80px; padding:5px; border:1px solid var(--line); border-radius:6px; }
   .printOnly { display:none; }
   @page { size:A4 portrait; margin:12mm; }
+  #shots3d { margin-top:10px; }
+  #shots3d .legend { margin-left:8px; }
+  #shotList { display:flex; gap:10px; margin-top:8px; flex-wrap:wrap; }
+  #shotList .s { position:relative; width:220px; border:2px solid #2456c8; border-radius:8px; overflow:hidden; background:#c9d0d8; }
+  #shotList .s img { display:block; width:100%; }
+  #shotList .s b { position:absolute; left:6px; top:4px; background:#2456c8; color:#fff; border-radius:10px; padding:0 8px; font-size:13px; }
+  #shotList .s button { position:absolute; right:4px; top:4px; padding:2px 8px; font-size:13px; }
+  #shotPrint { display:none; }
   @media print {
     * { -webkit-print-color-adjust:exact; print-color-adjust:exact; }
     body { background:#fff; }
-    header, aside, #selCard, .noprint, .legend button { display:none !important; }
+    header, aside, #selCard, .noprint, .legend button, #toast { display:none !important; }
     .wrap { display:block; padding:0; }
     .card { border:none; padding:0; }
     #plan { height:auto; max-height:200mm; border:none; aspect-ratio:auto; }
@@ -136,6 +144,10 @@
     table { font-size:11.5px; } td, th { padding:4px 5px; } td:nth-child(4), td:nth-child(6) { white-space:nowrap; }
     #view3d { display:none !important; }
     #shot3d { display:block; width:100%; max-height:120mm; object-fit:contain; }
+    #card3d { break-before:page; }
+    #shotPrint { display:flex; flex-direction:column; align-items:center; gap:4mm; }
+    #shotPrint img { display:block; width:100%; object-fit:contain; }
+    #shotPrint.n1 img { max-height:235mm; } #shotPrint.n2 img { max-height:122mm; } #shotPrint.n3 img { max-height:82mm; }
   }
   @media (max-width:900px) { .wrap { flex-direction:column; } aside { width:100%; position:static; } #list { height:420px; } }
 </style>
@@ -169,6 +181,8 @@
     <div class="card" id="card3d">
       <h2>투시도 (3D) <button id="btn3d" class="noprint">3D로 보기</button><button id="wall3d" class="noprint" style="display:none">벽 숨기기</button><button id="quality3d" class="noprint" style="display:none">일반 품질</button><button id="save3d" class="noprint" style="display:none">3D 이미지 저장</button><span class="legend noprint" id="hint3d">마우스로 끌어서 돌리고, 휠로 확대/축소</span></h2>
       <div id="view3d"></div>
+      <div id="shots3d" class="noprint" style="display:none"><button id="addShot" class="main">📸 이 각도로 인쇄에 담기</button><span class="legend" id="shotHint">원하는 각도로 돌린 뒤 누르세요. 최대 3장까지 인쇄 한 쪽에 크게 나옵니다.</span><div id="shotList"></div></div>
+      <div id="shotPrint" class="printOnly"></div>
       <img id="shot3d" class="printOnly" alt="">
     </div>
     <div class="card" id="tableCard">
@@ -239,7 +253,7 @@
     <li><b>3D로 보기</b>: 마우스로 끌어서 돌리고, 휠로 확대합니다.</li>
     <li>아래 <b>물품 목록</b>에 사진·식별번호·규격·수량·나라장터 단가와 합계가 자동으로 나옵니다.</li>
     <li><b>견적서용 번호 복사</b>를 누르면 "식별번호 수량" 목록이 복사돼 견적서 화면에 바로 붙여 넣을 수 있습니다. <b>엑셀(CSV) 저장</b>도 됩니다.</li>
-    <li><b>🖨 인쇄·PDF</b>: 평면도와 물품 목록(3D를 열어 두었으면 3D 그림도)이 A4로 나옵니다. PDF로 저장하려면 인쇄 창에서 "PDF로 저장"을 고르세요.</li>
+    <li><b>🖨 인쇄·PDF</b>: 평면도와 물품 목록(3D를 열어 두었으면 3D 그림도)이 A4로 나옵니다. 3D는 원하는 각도로 돌린 뒤 <b>📸 이 각도로 인쇄에 담기</b>를 누르면 최대 3장까지 3D 한 쪽에 크게 나옵니다(✕로 빼기). PDF로 저장하려면 인쇄 창에서 "PDF로 저장"을 고르세요.</li>
   </ul>
   <h4>6. 저장하기</h4>
   <ul>
@@ -797,12 +811,27 @@ var IMGS = {"26313972":"/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAkGBwgHBgkIBwgKCgkLDRYP
     rdr.onload = function () { try { var j = JSON.parse(rdr.result); if (!j.o) throw 0; commit(); load(rdr.result); syncRoomInputs(); fitView(); draw(); toast('불러왔습니다'); } catch (e) { toast('배치도 파일이 아닙니다'); } fileEl.value = ''; };
     rdr.readAsText(f, 'utf-8');
   };
+  var SHOTS = [];
+  function renderShots() {
+    var L = document.getElementById('shotList');
+    L.innerHTML = SHOTS.map(function (u, i) { return '<div class="s"><img src="' + u + '" alt=""><b>' + (i + 1) + '</b><button data-i="' + i + '" title="빼기">✕</button></div>'; }).join('');
+    L.querySelectorAll('button').forEach(function (b) { b.onclick = function () { SHOTS.splice(+b.getAttribute('data-i'), 1); renderShots(); }; });
+    var ab = document.getElementById('addShot'); ab.disabled = SHOTS.length >= 3; ab.textContent = SHOTS.length >= 3 ? '3장 다 담음 (✕로 빼고 다시 담기)' : '📸 이 각도로 인쇄에 담기 (' + SHOTS.length + '/3)';
+  }
+  document.getElementById('addShot').onclick = function () {
+    if (!v3 || !v3.on || SHOTS.length >= 3) return;
+    v3.render(); SHOTS.push(v3.r.domElement.toDataURL('image/jpeg', 0.92)); renderShots(); toast(SHOTS.length + '번째 3D 장면을 담았습니다');
+  };
   document.getElementById('print').onclick = function () {
     sel = null; fitView(); draw();
     document.getElementById('pTitle').textContent = S.name || '3D 배치도';
     document.getElementById('pMeta').textContent = '실내 ' + fmt(S.W) + ' × ' + fmt(S.D) + ' mm · 가구는 나라장터 쇼핑몰 등록 규격대로 축척에 맞춰 그림 · 단위 mm';
     var sh = document.getElementById('shot3d');
-    if (v3 && v3.on) { v3.render(); sh.src = v3.r.domElement.toDataURL('image/png'); sh.style.display = ''; document.getElementById('card3d').classList.remove('noprint'); } else { sh.removeAttribute('src'); sh.style.display = 'none'; document.getElementById('card3d').classList.add('noprint'); }
+    var sp = document.getElementById('shotPrint'); sp.innerHTML = ''; sp.className = 'printOnly';
+    if (SHOTS.length) {   // 담아 둔 3D 각도(최대 3장)로 한 쪽 채우기
+      sp.className = 'printOnly n' + SHOTS.length; SHOTS.forEach(function (u) { var im = new Image(); im.src = u; sp.appendChild(im); });
+      sh.removeAttribute('src'); sh.style.display = 'none'; document.getElementById('card3d').classList.remove('noprint');
+    } else if (v3 && v3.on) { v3.render(); sh.src = v3.r.domElement.toDataURL('image/png'); sh.style.display = ''; document.getElementById('card3d').classList.remove('noprint'); } else { sh.removeAttribute('src'); sh.style.display = 'none'; document.getElementById('card3d').classList.add('noprint'); }
     setTimeout(function () { window.print(); }, 100);
   };
   function toast(t) { var e = document.getElementById('toast'); e.textContent = t; e.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(function () { e.style.display = 'none'; }, 2200); }
@@ -811,9 +840,9 @@ var IMGS = {"26313972":"/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAkGBwgHBgkIBwgKCgkLDRYP
   var v3 = null;
   document.getElementById('btn3d').onclick = function () {
     var b = this;
-    if (v3 && v3.on) { v3.on = false; document.getElementById('view3d').style.display = 'none'; document.getElementById('wall3d').style.display = 'none'; document.getElementById('quality3d').style.display='none'; document.getElementById('save3d').style.display='none'; b.textContent = '3D로 보기'; return; }
+    if (v3 && v3.on) { v3.on = false; document.getElementById('view3d').style.display = 'none'; document.getElementById('shots3d').style.display = 'none'; document.getElementById('wall3d').style.display = 'none'; document.getElementById('quality3d').style.display='none'; document.getElementById('save3d').style.display='none'; b.textContent = '3D로 보기'; return; }
     if (!window.THREE) { toast('이 컴퓨터에서는 3D를 그릴 수 없습니다'); return; }
-    try { start3d(); b.textContent = '3D 닫기'; } catch (e) { if (window.console) console.log('3D 오류', e && e.stack); if(!v3){document.getElementById('view3d').style.display='none';document.getElementById('quality3d').style.display='none';document.getElementById('save3d').style.display='none';} toast('이 컴퓨터에서는 3D를 그릴 수 없습니다'); }
+    try { start3d(); b.textContent = '3D 닫기'; document.getElementById('shots3d').style.display = ''; renderShots(); } catch (e) { if (window.console) console.log('3D 오류', e && e.stack); if(!v3){document.getElementById('view3d').style.display='none';document.getElementById('quality3d').style.display='none';document.getElementById('save3d').style.display='none';} toast('이 컴퓨터에서는 3D를 그릴 수 없습니다'); }
   };
   function start3d() {
     var holder = document.getElementById('view3d'); holder.style.display = 'block'; document.getElementById('quality3d').style.display=''; document.getElementById('save3d').style.display='';
