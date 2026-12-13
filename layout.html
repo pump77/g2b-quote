@@ -791,7 +791,7 @@ var IMGS = {"26313972":"/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAkGBwgHBgkIBwgKCgkLDRYP
 
   // ---------- 방 설정, 저장 ----------
   var rn = document.getElementById('roomName'), rw = document.getElementById('rw'), rd = document.getElementById('rd');
-  function syncRoomInputs() { rn.value = S.name || ''; rw.value = S.W; rd.value = S.D; document.title = (S.name || '3D 배치도') + ' - 3D 배치도'; }
+  function syncRoomInputs() { rn.value = S.name || ''; rw.value = S.W; rd.value = S.D; document.title = '3D 배치도'; }
   syncRoomInputs();
   rn.onchange = function () { commit(); S.name = rn.value.trim(); syncRoomInputs(); draw(); };
   rw.onchange = rd.onchange = function () { commit(); S.W = Math.max(1000, +rw.value || S.W); S.D = Math.max(1000, +rd.value || S.D); syncRoomInputs(); fitView(); draw(); };
