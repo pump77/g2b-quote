@@ -15,6 +15,9 @@
   button.main:hover { background:#38444f; }
   button.warn { color:var(--red); }
   header { display:flex; flex-wrap:wrap; gap:8px 8px; align-items:center; padding:10px 14px; background:#fff; border-bottom:1px solid var(--line); position:sticky; top:0; z-index:5; }
+  #selCard { display:flex; align-items:center; gap:12px; } #selCard #sel { flex:1; }
+  #docInfo { display:none; flex:none; font-size:16px; font-weight:700; color:#1d3f8f; background:#eaf1ff; border:1px solid #b9cdf5; border-radius:12px; padding:6px 14px; max-width:300px; line-height:1.35; }
+  #docInfo small { display:block; font-size:13px; font-weight:600; color:#4a5f8f; }
   header h1 { font-size:17px; margin:0 6px 0 0; }
   header label { display:flex; align-items:center; gap:5px; color:var(--sub); }
   header input[type=number] { width:78px; padding:5px 6px; border:1px solid var(--line); border-radius:6px; }
@@ -172,7 +175,7 @@
 
 <div class="wrap">
   <div class="left">
-    <div class="card" id="selCard"><div id="sel"></div></div>
+    <div class="card" id="selCard"><span id="docInfo" title="불러온 작업 파일 이름과 저장한 날짜"></span><div id="sel"></div></div>
     <div class="card">
       <div class="printOnly"><h2 id="pTitle"></h2><p class="legend" id="pMeta"></p></div>
       <div id="planBox"><svg id="plan" xmlns="http://www.w3.org/2000/svg"></svg><div id="fbar"></div></div>
@@ -330,12 +333,12 @@ var IMGS = {"26313972":"/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAkGBwgHBgkIBwgKCgkLDRYP
     st.o.forEach(function (o) {
       o.u = uidN++;
       if (o.k === 'p' && !P[o.id] && o.pd) addP(o.pd);
-      if (o.k === 'p') { var p = P[o.id]; if (p) { o.w = p.w; o.d = p.d; o.h = p.h; } }
+      if (o.k === 'p') { var p = P[o.id]; if (p && !(o.w > 0 && o.d > 0 && o.h > 0)) { o.w = p.w; o.d = p.d; o.h = p.h; } }   // 고친 치수는 유지
     });
     st.o = st.o.filter(function (o) { return o.k !== 'p' || P[o.id]; });
     return st;
   }
-  function snapshot() { return JSON.stringify({ name:S.name, W:S.W, D:S.D, o:S.o.map(function (o) { var c = Object.assign({}, o); delete c.u; return c; }) }); }
+  function snapshot() { return JSON.stringify({ name:S.name, W:S.W, D:S.D, file:S.file || '', saved:S.saved || '', o:S.o.map(function (o) { var c = Object.assign({}, o); delete c.u; return c; }) }); }
   function commit() { hist.push(snapshot()); if (hist.length > 80) hist.shift(); }
   function persist() { try { localStorage.setItem(LS, snapshot()); } catch (e) {} }
   function load(json) { S = norm(JSON.parse(json)); sel = null; }
@@ -791,7 +794,10 @@ var IMGS = {"26313972":"/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAkGBwgHBgkIBwgKCgkLDRYP
 
   // ---------- 방 설정, 저장 ----------
   var rn = document.getElementById('roomName'), rw = document.getElementById('rw'), rd = document.getElementById('rd');
-  function syncRoomInputs() { rn.value = S.name || ''; rw.value = S.W; rd.value = S.D; document.title = '3D 배치도'; }
+  function syncRoomInputs() { rn.value = S.name || ''; rw.value = S.W; rd.value = S.D; document.title = '3D 배치도'; showDoc(); }
+  function dstr(v) { var t = new Date(v); if (isNaN(t)) return ''; function z(n) { return (n < 10 ? '0' : '') + n; } return t.getFullYear() + '-' + z(t.getMonth() + 1) + '-' + z(t.getDate()) + ' ' + z(t.getHours()) + ':' + z(t.getMinutes()); }
+  function docText() { if (!S.file && !S.saved) return ''; return ((S.file || '').replace(/_작업파일(\s*\(\d+\))?$/, '') || S.name || '작업 파일') + (S.saved ? ' · 저장 ' + dstr(S.saved) : ''); }
+  function showDoc() { var e = document.getElementById('docInfo'), t = docText(); e.style.display = t ? 'inline-block' : 'none'; e.innerHTML = t ? '📄 ' + esc(((S.file || '').replace(/_작업파일(\s*\(\d+\))?$/, '') || S.name || '작업 파일')) + (S.saved ? '<small>저장 ' + dstr(S.saved) + '</small>' : '') : ''; }
   syncRoomInputs();
   rn.onchange = function () { commit(); S.name = rn.value.trim(); syncRoomInputs(); draw(); };
   rw.onchange = rd.onchange = function () { commit(); S.W = Math.max(1000, +rw.value || S.W); S.D = Math.max(1000, +rd.value || S.D); syncRoomInputs(); fitView(); draw(); };
@@ -799,16 +805,16 @@ var IMGS = {"26313972":"/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAkGBwgHBgkIBwgKCgkLDRYP
   nr.onclick = function () {
     if (!nrT) { nr.textContent = '한 번 더 누르면 비웁니다'; nrT = setTimeout(function () { nr.textContent = '새 방'; nrT = null; }, 3000); return; }
     clearTimeout(nrT); nrT = null; nr.textContent = '새 방';
-    commit(); S = { name:'새 배치도', W:6000, D:5000, o:[] }; sel = null; syncRoomInputs(); fitView(); draw();
+    commit(); S = { name:'새 배치도', W:6000, D:5000, o:[], file:'', saved:'' }; sel = null; syncRoomInputs(); fitView(); draw();
     toast('방을 비웠습니다. 가로·세로를 입력하세요 (되돌리기 가능)');
   };
   document.getElementById('undo').onclick = undo;
-  document.getElementById('save').onclick = function () { download(new Blob([snapshot()], { type:'application/json' }), (S.name || '배치도') + '_작업파일.json'); toast('작업 파일(.json)을 저장했습니다. PDF는 "인쇄·PDF"로 만드세요'); };
+  document.getElementById('save').onclick = function () { var fn = (S.name || '배치도') + '_작업파일'; S.saved = new Date().toISOString(); S.file = fn; persist(); showDoc(); download(new Blob([snapshot()], { type:'application/json' }), fn + '.json'); toast('작업 파일(.json)을 저장했습니다. PDF는 "인쇄·PDF"로 만드세요'); };
   var fileEl = document.getElementById('file');
   document.getElementById('load').onclick = function () { fileEl.click(); };
   fileEl.onchange = function () {
     var f = fileEl.files[0]; if (!f) return; var rdr = new FileReader();
-    rdr.onload = function () { try { var j = JSON.parse(rdr.result); if (!j.o) throw 0; commit(); load(rdr.result); syncRoomInputs(); fitView(); draw(); toast('불러왔습니다'); } catch (e) { toast('배치도 파일이 아닙니다'); } fileEl.value = ''; };
+    rdr.onload = function () { try { var j = JSON.parse(rdr.result); if (!j.o) throw 0; commit(); load(rdr.result); S.file = f.name.replace(/\.json$/i, ''); if (!S.saved) S.saved = new Date(f.lastModified).toISOString(); syncRoomInputs(); fitView(); draw(); toast('불러왔습니다'); } catch (e) { toast('배치도 파일이 아닙니다'); } fileEl.value = ''; };
     rdr.readAsText(f, 'utf-8');
   };
   var SHOTS = [];
@@ -825,7 +831,7 @@ var IMGS = {"26313972":"/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAkGBwgHBgkIBwgKCgkLDRYP
   document.getElementById('print').onclick = function () {
     sel = null; fitView(); draw();
     document.getElementById('pTitle').textContent = S.name || '3D 배치도';
-    document.getElementById('pMeta').textContent = '실내 ' + fmt(S.W) + ' × ' + fmt(S.D) + ' mm · 가구는 나라장터 쇼핑몰 등록 규격대로 축척에 맞춰 그림 · 단위 mm';
+    document.getElementById('pMeta').textContent = '실내 ' + fmt(S.W) + ' × ' + fmt(S.D) + ' mm · 가구는 나라장터 쇼핑몰 등록 규격대로 축척에 맞춰 그림 · 단위 mm' + (docText() ? ' · 작업 파일: ' + docText() : '') + ' · 출력 ' + dstr(Date.now()).slice(0, 10);
     var sh = document.getElementById('shot3d');
     var sp = document.getElementById('shotPrint'); sp.innerHTML = ''; sp.className = 'printOnly';
     if (SHOTS.length) {   // 담아 둔 3D 각도(최대 3장)로 한 쪽 채우기
