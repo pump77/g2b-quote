@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>가구 배치도</title>
+<title>3D 배치도</title>
 <style>
   :root { --ink:#1f2933; --sub:#5b6770; --line:#c9d1d8; --blue:#2456c8; --green:#0b7a3e; --red:#c0392b; }
   * { box-sizing:border-box; }
@@ -142,7 +142,7 @@
 </head>
 <body>
 <header>
-  <h1>가구 배치도</h1>
+  <h1>3D 배치도</h1>
   <input id="roomName" title="방 이름">
   <label>방 가로 <input type="number" id="rw" step="10" min="1000"> mm</label>
   <label>세로 <input type="number" id="rd" step="10" min="1000"> mm</label>
@@ -206,7 +206,7 @@
   <div class="body"><div class="pic"><canvas id="impCv"></canvas></div><div class="side" id="impList"></div></div>
 </div></div>
 <div id="help"><div class="hbox">
-  <h3>📖 가구 배치도 사용 방법 <button class="close" id="helpClose">닫기 ✕</button></h3>
+  <h3>📖 3D 배치도 사용 방법 <button class="close" id="helpClose">닫기 ✕</button></h3>
   <h4>1. 방 만들기</h4>
   <ul>
     <li>맨 위 <b>방 이름</b>, <b>가로·세로(mm)</b>를 적으세요. 처음 화면의 "특별 보좌관실"은 예시입니다.</li>
@@ -777,7 +777,7 @@ var IMGS = {"26313972":"/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAkGBwgHBgkIBwgKCgkLDRYP
 
   // ---------- 방 설정, 저장 ----------
   var rn = document.getElementById('roomName'), rw = document.getElementById('rw'), rd = document.getElementById('rd');
-  function syncRoomInputs() { rn.value = S.name || ''; rw.value = S.W; rd.value = S.D; document.title = (S.name || '가구 배치도') + ' - 가구 배치도'; }
+  function syncRoomInputs() { rn.value = S.name || ''; rw.value = S.W; rd.value = S.D; document.title = (S.name || '3D 배치도') + ' - 3D 배치도'; }
   syncRoomInputs();
   rn.onchange = function () { commit(); S.name = rn.value.trim(); syncRoomInputs(); draw(); };
   rw.onchange = rd.onchange = function () { commit(); S.W = Math.max(1000, +rw.value || S.W); S.D = Math.max(1000, +rd.value || S.D); syncRoomInputs(); fitView(); draw(); };
@@ -799,7 +799,7 @@ var IMGS = {"26313972":"/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAkGBwgHBgkIBwgKCgkLDRYP
   };
   document.getElementById('print').onclick = function () {
     sel = null; fitView(); draw();
-    document.getElementById('pTitle').textContent = S.name || '가구 배치도';
+    document.getElementById('pTitle').textContent = S.name || '3D 배치도';
     document.getElementById('pMeta').textContent = '실내 ' + fmt(S.W) + ' × ' + fmt(S.D) + ' mm · 가구는 나라장터 쇼핑몰 등록 규격대로 축척에 맞춰 그림 · 단위 mm';
     var sh = document.getElementById('shot3d');
     if (v3 && v3.on) { v3.render(); sh.src = v3.r.domElement.toDataURL('image/png'); sh.style.display = ''; document.getElementById('card3d').classList.remove('noprint'); } else { sh.removeAttribute('src'); sh.style.display = 'none'; document.getElementById('card3d').classList.add('noprint'); }
