@@ -155,7 +155,9 @@
     #card3d > h2 { background:none; border:none; padding:0; justify-content:flex-start; }
     #shotPrint { display:flex; flex-direction:column; align-items:center; gap:4mm; }
     #shotPrint img { display:block; width:100%; object-fit:contain; }
-    #shotPrint.n1 img { max-height:235mm; } #shotPrint.n2 img { max-height:122mm; } #shotPrint.n3 img { max-height:82mm; }
+    #shotPrint img { object-fit:cover; border-radius:2mm; }
+    #shotPrint.n1 img { width:100%; height:248mm; } #shotPrint.n2 img { width:100%; height:122mm; } #shotPrint.n3 img { width:100%; height:80mm; }
+    #shotPrint.n4 { display:grid; grid-template-columns:1fr 1fr; gap:4mm; align-items:stretch; } #shotPrint.n4 img { width:100%; height:122mm; }
   }
   @media (max-width:900px) { .wrap { flex-direction:column; } aside { width:100%; position:static; } #list { height:420px; } }
 </style>
@@ -189,7 +191,7 @@
     <div class="card" id="card3d">
       <h2>투시도 (3D) <button id="btn3d" class="noprint">3D로 보기</button><button id="wall3d" class="noprint" style="display:none">벽 숨기기</button><button id="quality3d" class="noprint" style="display:none">일반 품질</button><button id="save3d" class="noprint" style="display:none">3D 이미지 저장</button><span class="legend noprint" id="hint3d">마우스로 끌어서 돌리고, 휠로 확대/축소</span></h2>
       <div id="view3d"></div>
-      <div id="shots3d" class="noprint" style="display:none"><button id="addShot" class="main">📸 이 각도로 인쇄에 담기</button><span class="legend" id="shotHint">원하는 각도로 돌린 뒤 누르세요. 최대 3장까지 인쇄 한 쪽에 크게 나옵니다.</span><div id="shotList"></div></div>
+      <div id="shots3d" class="noprint" style="display:none"><button id="addShot" class="main">📸 이 각도로 인쇄에 담기</button><span class="legend" id="shotHint">원하는 각도로 돌린 뒤 누르세요. 최대 4장까지 인쇄 한 쪽에 크게 나옵니다.</span><div id="shotList"></div></div>
       <div id="shotPrint" class="printOnly"></div>
       <img id="shot3d" class="printOnly" alt="">
     </div>
@@ -261,7 +263,7 @@
     <li><b>3D로 보기</b>: 마우스로 끌어서 돌리고, 휠로 확대합니다.</li>
     <li>아래 <b>물품 목록</b>에 사진·식별번호·규격·수량·나라장터 단가와 합계가 자동으로 나옵니다.</li>
     <li><b>견적서용 번호 복사</b>를 누르면 "식별번호 수량" 목록이 복사돼 견적서 화면에 바로 붙여 넣을 수 있습니다. <b>엑셀(CSV) 저장</b>도 됩니다.</li>
-    <li><b>🖨 인쇄·PDF</b>: 평면도와 물품 목록(3D를 열어 두었으면 3D 그림도)이 A4로 나옵니다. 3D는 원하는 각도로 돌린 뒤 <b>📸 이 각도로 인쇄에 담기</b>를 누르면 최대 3장까지 3D 한 쪽에 크게 나옵니다(✕로 빼기). PDF로 저장하려면 인쇄 창에서 "PDF로 저장"을 고르세요.</li>
+    <li><b>🖨 인쇄·PDF</b>: 평면도와 물품 목록(3D를 열어 두었으면 3D 그림도)이 A4로 나옵니다. 3D는 원하는 각도로 돌린 뒤 <b>📸 이 각도로 인쇄에 담기</b>를 누르면 최대 4장까지 3D 한 쪽에 크게 나옵니다(✕로 빼기). PDF로 저장하려면 인쇄 창에서 "PDF로 저장"을 고르세요.</li>
   </ul>
   <h4>6. 저장하기</h4>
   <ul>
@@ -828,13 +830,13 @@ var IMGS = {"26313972":"/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAkGBwgHBgkIBwgKCgkLDRYP
   var SHOTS = [];
   function renderShots() {
     var L = document.getElementById('shotList');
-    L.innerHTML = SHOTS.map(function (u, i) { return '<div class="s"><img src="' + u + '" alt=""><b>' + (i + 1) + '</b><button data-i="' + i + '" title="빼기">✕</button></div>'; }).join('');
+    L.innerHTML = SHOTS.map(function (u, i) { return '<div class="s"><img src="' + u.thumb + '" alt=""><b>' + (i + 1) + '</b><button data-i="' + i + '" title="빼기">✕</button></div>'; }).join('');
     L.querySelectorAll('button').forEach(function (b) { b.onclick = function () { SHOTS.splice(+b.getAttribute('data-i'), 1); renderShots(); }; });
-    var ab = document.getElementById('addShot'); ab.disabled = SHOTS.length >= 3; ab.textContent = SHOTS.length >= 3 ? '3장 다 담음 (✕로 빼고 다시 담기)' : '📸 이 각도로 인쇄에 담기 (' + SHOTS.length + '/3)';
+    var ab = document.getElementById('addShot'); ab.disabled = SHOTS.length >= 4; ab.textContent = SHOTS.length >= 4 ? '4장 다 담음 (✕로 빼고 다시 담기)' : '📸 이 각도로 인쇄에 담기 (' + SHOTS.length + '/4)';
   }
   document.getElementById('addShot').onclick = function () {
-    if (!v3 || !v3.on || SHOTS.length >= 3) return;
-    v3.render(); SHOTS.push(v3.r.domElement.toDataURL('image/jpeg', 0.92)); renderShots(); toast(SHOTS.length + '번째 3D 장면을 담았습니다');
+    if (!v3 || !v3.on || SHOTS.length >= 4) return;
+    v3.render(); SHOTS.push({ thumb:v3.r.domElement.toDataURL('image/jpeg', 0.8), view:{ az:v3.az, el:v3.el, zoom:v3.zoom, noWall:!!v3.noWall } }); renderShots(); toast(SHOTS.length + '번째 3D 장면을 담았습니다');
   };
   document.getElementById('print').onclick = function () {
     sel = null; fitView(); draw();
@@ -843,7 +845,9 @@ var IMGS = {"26313972":"/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAkGBwgHBgkIBwgKCgkLDRYP
     var sh = document.getElementById('shot3d');
     var sp = document.getElementById('shotPrint'); sp.innerHTML = ''; sp.className = 'printOnly';
     if (SHOTS.length) {   // 담아 둔 3D 각도(최대 3장)로 한 쪽 채우기
-      sp.className = 'printOnly n' + SHOTS.length; SHOTS.forEach(function (u) { var im = new Image(); im.src = u; sp.appendChild(im); });
+      var n = SHOTS.length, sz = { 1:[180, 248], 2:[180, 122], 3:[180, 80], 4:[88, 122] }[n];   // 칸 크기(mm)에 맞춰 다시 그려 꽉 채움
+      sp.className = 'printOnly n' + n;
+      SHOTS.forEach(function (u) { var im = new Image(); try { im.src = v3 ? v3.snap(u.view, Math.round(sz[0] * 8), Math.round(sz[1] * 8)) : u.thumb; } catch (e) { im.src = u.thumb; } sp.appendChild(im); });
       sh.removeAttribute('src'); sh.style.display = 'none'; document.getElementById('card3d').classList.remove('noprint');
     } else if (v3 && v3.on) { v3.render(); sh.src = v3.r.domElement.toDataURL('image/png'); sh.style.display = ''; document.getElementById('card3d').classList.remove('noprint'); } else { sh.removeAttribute('src'); sh.style.display = 'none'; document.getElementById('card3d').classList.add('noprint'); }
     setTimeout(function () { window.print(); }, 100);
@@ -1127,13 +1131,22 @@ var IMGS = {"26313972":"/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAkGBwgHBgkIBwgKCgkLDRYP
       v3.render();
     };
     v3.render = function () {
-      var W = S.W / 1000, D = S.D / 1000, R = Math.max(W, D) * 1.55 * v3.zoom;
+      var W = S.W / 1000, D = S.D / 1000, R = Math.max(W, D) * 1.55 * v3.zoom * (cam.aspect < 1.9 ? Math.pow(1.9 / cam.aspect, 0.65) : 1);
       var cx = W / 2, cz = D / 2;
       cam.position.set(cx + R * Math.sin(v3.az) * Math.cos(v3.el), R * Math.sin(v3.el), cz + R * Math.cos(v3.az) * Math.cos(v3.el));
       cam.lookAt(cx, 0.5, cz);
       var vx = Math.sin(v3.az), vz = Math.cos(v3.az);
       walls.forEach(function (m) { var n = m.userData.n; m.visible = !v3.noWall && n[0] * vx + n[1] * vz < 0.15; });
       r.render(scene, cam);
+    };
+    v3.snap = function (view, pw, ph) {   // 인쇄 칸 크기로 한 장 그리기 (끝나면 원래대로)
+      var keep = { az:v3.az, el:v3.el, zoom:v3.zoom, noWall:v3.noWall }, pr = r.getPixelRatio();
+      v3.az = view.az; v3.el = view.el; v3.zoom = view.zoom * (pw / ph > 2.1 ? 1.06 : 0.95); v3.noWall = view.noWall;
+      r.setPixelRatio(1); r.setSize(pw, ph, false); cam.aspect = pw / ph; cam.updateProjectionMatrix(); v3.render();
+      var url = r.domElement.toDataURL('image/jpeg', 0.92);
+      v3.az = keep.az; v3.el = keep.el; v3.zoom = keep.zoom; v3.noWall = keep.noWall; r.setPixelRatio(pr);
+      if (v3.on) { v3.size(); v3.render(); }
+      return url;
     };
     v3.size = function () { var w = holder.clientWidth, h = holder.clientHeight; r.setSize(w, h); cam.aspect = w / h; cam.updateProjectionMatrix(); };
     v3.size(); window.addEventListener('resize', function () { if (v3.on) { v3.size(); v3.render(); } });
