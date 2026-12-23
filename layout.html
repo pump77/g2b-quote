@@ -300,7 +300,7 @@ var IMGS = {"26313972":"/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAkGBwgHBgkIBwgKCgkLDRYP
     return P[it.id];
   }
   function pd(p) { return { id:p.id, cat:p.cat, model:p.model, w:p.nosize ? 0 : p.w, d:p.nosize ? 0 : p.d, h:p.h, pr:p.pr, ex:p.ex, maker:p.maker, img:p.gimg }; }
-  function setProd(o, p) { o.id = p.id; o.w = p.w; o.d = p.d; o.h = p.h; if (p.remote) o.pd = pd(p); else delete o.pd; }
+  function setProd(o, p) { o.id = p.id; delete o.f; o.w = p.w; o.d = p.d; o.h = p.h; if (p.remote) o.pd = pd(p); else delete o.pd; }
   function img(id) { var p = P[id]; return IMGS[id] ? 'data:image/jpeg;base64,' + IMGS[id] : (p && p.gimg && ONLINE ? '/api/gimg?p=' + encodeURIComponent(p.gimg) : ''); }
   function fetchItem(id) {   // 식별번호 하나를 나라장터에서
     if (P[id]) return Promise.resolve(P[id]);
@@ -356,6 +356,10 @@ var IMGS = {"26313972":"/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAkGBwgHBgkIBwgKCgkLDRYP
   function fw(o) { return o.r % 180 ? o.d : o.w; }
   function fh(o) { return o.r % 180 ? o.w : o.d; }
   function rect(o) { var a = fw(o) / 2, b = fh(o) / 2; return { l:o.x - a, r:o.x + a, t:o.y - b, b:o.y + b }; }
+  function ell(o) {   // ㄱ자 책상: 긴 상판 깊이(md)·날개 폭(rw). o.f = 좌우 뒤집기
+    var p = o.k === 'p' && P[o.id];
+    return p && p.cat === '책상' && o.d >= 1000 && o.w >= 1200 && /[LR]$/.test(p.model || '') ? { md:Math.min(800, o.d * 0.62), rw:Math.min(600, o.w * 0.36) } : null;
+  }
   function isRoomPart(o) { return o.k === 'door' || o.k === 'win' || o.k === 'col'; }
 
   // ---------- 번호(같은 제품 = 같은 번호) ----------
@@ -383,8 +387,11 @@ var IMGS = {"26313972":"/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAkGBwgHBgkIBwgKCgkLDRYP
     var stroke = o.u === sel ? '#2456c8' : '#1f2933', sw = o.u === sel ? 28 : 16;
     if (o.k === 'door') {
       el('rect', { x:x0, y:y0, width:w, height:d, fill:'rgba(0,0,0,0.001)' }, t);
-      el('line', { x1:x0, y1:-y0, x2:x0, y2:y0, stroke:'#2b3640', 'stroke-width':40 }, t);
-      el('path', { d:'M' + x0 + ',' + y0 + ' A' + w + ',' + d + ' 0 0 1 ' + (-x0) + ',' + (-y0), fill:'none', stroke:'#2b3640', 'stroke-width':14, 'stroke-dasharray':'50 40' }, t);
+      (w >= 1400 ? [1, -1] : [1]).forEach(function (s, i, a) {   // 폭 1400 이상 = 양문
+        var lw = w / a.length;
+        el('line', { x1:s * x0, y1:-y0, x2:s * x0, y2:y0, stroke:'#2b3640', 'stroke-width':40 }, t);
+        el('path', { d:'M' + s * x0 + ',' + y0 + ' A' + lw + ',' + d + ' 0 0 ' + (s > 0 ? 1 : 0) + ' ' + s * (x0 + lw) + ',' + (-y0), fill:'none', stroke:'#2b3640', 'stroke-width':14, 'stroke-dasharray':'50 40' }, t);
+      });
       el('line', { x1:x0, y1:-y0 + 60, x2:-x0, y2:-y0 + 60, stroke:'#fbfbf9', 'stroke-width':122 }, t);
       if (o.u === sel) el('rect', { x:x0, y:y0, width:w, height:d, fill:'none', stroke:stroke, 'stroke-width':14, 'stroke-dasharray':'60 40' }, t);
       return;
@@ -412,6 +419,9 @@ var IMGS = {"26313972":"/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAkGBwgHBgkIBwgKCgkLDRYP
       } else if (kd === 'bed') {
         el('rect', { x:x0, y:y0, width:w, height:d, fill:'#dbe8f5', stroke:stroke, 'stroke-width':sw }, t);
         el('rect', { x:x0 + w * 0.15, y:y0 + 60, width:w * 0.7, height:Math.min(300, d * 0.18), rx:60, fill:'#fff', stroke:'#1f2933', 'stroke-width':8 }, t);
+      } else if (ell(o)) {
+        var L = ell(o), pts = [[x0, y0], [-x0, y0], [-x0, y0 + L.md], [x0 + L.rw, y0 + L.md], [x0 + L.rw, -y0], [x0, -y0]];
+        el('polygon', { points:pts.map(function (q) { return (o.f ? -q[0] : q[0]) + ',' + q[1]; }).join(' '), 'stroke-linejoin':'round', fill:'#e9edf0', stroke:stroke, 'stroke-width':sw }, t);
       } else {
         el('rect', { x:x0, y:y0, width:w, height:d, rx:20, fill:/보조/.test(p.cat) ? '#f3e2bd' : '#e9edf0', stroke:stroke, 'stroke-width':sw }, t);
       }
@@ -422,7 +432,9 @@ var IMGS = {"26313972":"/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAkGBwgHBgkIBwgKCgkLDRYP
       else if (kk === 'table' && /책상|실험대|실습대|카운터|강연대|교탁|열람대/.test(pk.cat) && !/수강|회의|식탁|응접/.test(pk.cat)) fs2 = 1;
       if (fs2) {
         var ey = fs2 * d / 2, ts = Math.max(60, Math.min(170, w * 0.22, d * 0.45)), ind = el('g', { transform:'translate(' + o.x + ',' + o.y + ') rotate(' + o.r + ')' }, FRONT || g);
-        el('line', { x1:x0 + 15, y1:ey - fs2 * 12, x2:-x0 - 15, y2:ey - fs2 * 12, stroke:'#e67e22', 'stroke-width':22, 'stroke-linecap':'round' }, ind);
+        var eL = ell(o), xa = x0 + 15, xb = -x0 - 15;
+        if (eL) { ey = y0 + eL.md; xa += eL.rw; if (o.f) { xb = -xa; xa = x0 + 15; } }   // ㄱ자는 안쪽 앉는 자리에 표시
+        el('line', { x1:xa, y1:ey - fs2 * 12, x2:xb, y2:ey - fs2 * 12, stroke:'#e67e22', 'stroke-width':22, 'stroke-linecap':'round' }, ind);
         el('path', { d:'M' + (-ts * 0.6) + ',' + (ey - fs2 * 14) + ' L' + (ts * 0.6) + ',' + (ey - fs2 * 14) + ' L0,' + (ey + fs2 * ts * 0.75) + ' Z', fill:'#e67e22', stroke:'#fff', 'stroke-width':10 }, ind);
         if (d > 450 && w > 350) { var lt = el('text', { x:0, y:ey - fs2 * (ts * 0.55) + ts * 0.18, 'font-size':ts * 0.62, 'font-weight':700, fill:'#c0631a', 'text-anchor':'middle', transform:'rotate(' + (-o.r) + ' 0 ' + (ey - fs2 * ts * 0.55) + ')' }, ind); lt.textContent = '앞'; }
       }
@@ -625,6 +637,7 @@ var IMGS = {"26313972":"/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAkGBwgHBgkIBwgKCgkLDRYP
     function num(id, lab, v) { return '<label>' + lab + ' <input type="number" id="' + id + '" step="10" min="10" value="' + v + '"></label>'; }
     if (o.k === 'p') {
       p = P[o.id];
+      if (ell(o)) r1 = r1.replace('<button id="bDup"', '<button id="bFlip" title="ㄱ자 날개 방향 바꾸기">⇄ 좌우 뒤집기</button><button id="bDup"');
       var same = Object.keys(P).map(function (k) { return P[k]; }).filter(function (q) { return q.cat === p.cat || (p.cat === '사물함' && q.cat === '로커') || (p.cat === '로커' && q.cat === '사물함'); })
         .sort(function (a, b) { return (Math.abs(a.w - p.w) + Math.abs(a.d - p.d)) - (Math.abs(b.w - p.w) + Math.abs(b.d - p.d)) || a.pr - b.pr; }).slice(0, 60);
       r1 += '<select id="swap" title="같은 품명 중 크기가 비슷한 순"><option value="">🔄 다른 모델로 바꾸기 (' + same.length + ')</option>' + same.map(function (q) {
@@ -643,6 +656,7 @@ var IMGS = {"26313972":"/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAkGBwgHBgkIBwgKCgkLDRYP
     }
     fbar.innerHTML = '<div class="r">' + r1 + '</div><div class="r r2">' + r2 + '</div>';
     document.getElementById('bRot').onclick = function () { rotate(o); };
+    var fl = document.getElementById('bFlip'); if (fl) fl.onclick = function () { commit(); o.f = o.f ? 0 : 1; draw(); };
     document.getElementById('bDup').onclick = function () { dup(o); };
     document.getElementById('bDel').onclick = function () { remove(o); };
     var sw = document.getElementById('swap');
@@ -1041,8 +1055,13 @@ var IMGS = {"26313972":"/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAkGBwgHBgkIBwgKCgkLDRYP
       else if (o.k === 'door') {   // 닫힌 문: 벽 면(평면에서 문틀 쪽 = 아래 변)에 붙임
         var fy = -y - 50;
         B(g, x - 60, fy - 10, 60, 60, 0, 2110, mat.alu); B(g, -x, fy - 10, 60, 60, 0, 2110, mat.alu); B(g, x - 60, fy - 10, w + 120, 60, 2050, 60, mat.alu);
-        B(g, x, fy, w, 45, 0, 2050, mat.door);
-        B(g, -x - 110, fy - 30, 20, 30, 980, 120, mat.steel);
+        if (w >= 1400) {   // 양문: 가운데 틈 + 손잡이 두 개
+          B(g, x, fy, w / 2 - 5, 45, 0, 2050, mat.door); B(g, 5, fy, w / 2 - 5, 45, 0, 2050, mat.door);
+          B(g, -90, fy - 30, 20, 30, 980, 120, mat.steel); B(g, 70, fy - 30, 20, 30, 980, 120, mat.steel);
+        } else {
+          B(g, x, fy, w, 45, 0, 2050, mat.door);
+          B(g, -x - 110, fy - 30, 20, 30, 980, 120, mat.steel);
+        }
       }
       else if (o.k === 'win') { B(g, x, y, w, d, 900, h, mat.glass); }
       else {
@@ -1114,6 +1133,7 @@ var IMGS = {"26313972":"/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAkGBwgHBgkIBwgKCgkLDRYP
       if(o.k==='p' && g.children.length && w>0 && d>0 && h>0){
         var bounds=new T.Box3().setFromObject(g), sz=bounds.getSize(new T.Vector3()), mid=bounds.getCenter(new T.Vector3());
         if(sz.x>0.001 && sz.y>0.001 && sz.z>0.001){var inner=new T.Group(); while(g.children.length) inner.add(g.children[0]); inner.position.set(-mid.x,-bounds.min.y,-mid.z);g.add(inner);g.scale.set(w/1000/sz.x,(o.h||700)/1000/sz.y,d/1000/sz.z);}
+        if (o.f && ell(o)) g.scale.x *= -1;   // ㄱ자 좌우 뒤집기
       }
       g.rotation.y = -o.r * Math.PI / 180; g.position.set(o.x / 1000, 0, o.y / 1000); return g;
     }
