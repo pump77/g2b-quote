@@ -242,7 +242,7 @@
   <h4>1. 방 만들기</h4>
   <ul>
     <li>맨 위 <b>방 이름</b>, <b>가로·세로(mm)</b>를 적으세요. 처음 화면의 "특별 보좌관실"은 예시입니다.</li>
-    <li>빈 방에서 시작하려면 <b>새 방</b>을 두 번 누르세요.</li>
+    <li>빈 방에서 시작하려면 <b>새 방</b>을 누르세요. 놓여 있던 가구가 모두 지워집니다(실수로 눌렀으면 <b>↶ 되돌리기</b>).</li>
     <li>오른쪽 위 <b>+ 출입문 · + 창문 · + 기둥 · + 파티션 · + 직접 입력</b>으로 방 구조와 제작 가구를 넣습니다. 선택하면 가로·깊이·높이를 고칠 수 있어요.</li>
   </ul>
   <h4>2. 가구 넣기</h4>
@@ -1158,14 +1158,13 @@ var IMGS = {"26313972":"/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAkGBwgHBgkIBwgKCgkLDRYP
   syncRoomInputs();
   rn.onchange = function () { commit(); S.name = rn.value.trim(); syncRoomInputs(); draw(); };
   rw.onchange = rd.onchange = function () { commit(); S.W = Math.max(1000, +rw.value || S.W); S.D = Math.max(1000, +rd.value || S.D); syncRoomInputs(); fitView(); draw(); };
-  var nr = document.getElementById('newRoom'), nrT = null;
-  nr.onclick = function () {
-    if (!nrT) { nr.textContent = '한 번 더 누르면 비웁니다'; nrT = setTimeout(function () { nr.textContent = '새 방'; nrT = null; }, 3000); return; }
-    clearTimeout(nrT); nrT = null; nr.textContent = '새 방';
+  var nr = document.getElementById('newRoom');
+  nr.onclick = function () {   // 한 번만 눌러도 바로 비움 (예전에는 두 번 눌러야 해서 안 지워지는 것처럼 보였음). 실수로 눌렀으면 되돌리기
+    var had = S.o.length;
     commit(); S = { name:'새 배치도', W:6000, D:5000, o:[], file:'', saved:'' }; sel = null; syncRoomInputs(); fitView(); draw();
     SHOTS.length = 0; renderShots(); if (v3 && v3.on) document.getElementById('btn3d').click();   // 3D 화면·담은 장면도 지움
     var spx = document.getElementById('shotPrint'), shx = document.getElementById('shot3d'); spx.innerHTML = ''; shx.removeAttribute('src');
-    toast('방과 3D 작업을 비웠습니다. 가로·세로를 입력하세요');
+    toast(had ? '방을 비웠습니다. 실수로 눌렀으면 ↶ 되돌리기를 누르세요' : '새 방입니다. 가로·세로를 입력하세요');
   };
   document.getElementById('undo').onclick = undo;
   document.getElementById('save').onclick = function () { var fn = (S.name || '배치도') + '_작업파일'; S.saved = new Date().toISOString(); S.file = fn; persist(); showDoc(); download(new Blob([snapshot()], { type:'application/json' }), fn + '.json'); toast('다운로드 폴더에 ' + fn + '.json 으로 저장했습니다 (Ctrl+J로 확인)'); };
