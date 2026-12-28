@@ -172,6 +172,7 @@
   <button id="photoBtn" class="main">📷 메모 사진으로 배치</button>
   <input type="file" id="photoFile" accept="image/*" hidden>
   <button id="autoBtn" title="책상은 앉는 쪽, 수납장은 문·서랍 쪽, 의자는 책상 쪽을 보도록 전체 방향을 알아서 맞춥니다. 마음에 안 들면 되돌리기">🧭 방향 자동 맞춤</button>
+  <button id="layBtn" class="main" title="들어갈 가구를 먼저 모두 넣은 뒤 누르면, 그 가구로 만든 배치 샘플 여러 개를 보여 줍니다">✨ 자동 배치</button>
   <button id="helpBtn" class="helpBtn">📖 사용 방법</button>
   <button id="undo" title="Ctrl+Z">↶ 되돌리기</button>
   <button id="newRoom" class="warn">새 방</button>
@@ -250,6 +251,7 @@
     <li>가구를 누르면 그 가구 바로 위에 두 줄 창이 뜹니다. 윗줄은 <b>회전 · 복제 · 삭제 · 같은 종류 다른 모델로 바꾸기</b>, 아랫줄은 <b>가로·깊이·높이 치수 고치기</b>입니다(숫자를 바꾸고 Enter. 제품은 "원래 크기"로 되돌림). "같은 모델 모두"에 체크하면 한 번에 바뀝니다.</li>
     <li>단축키: <kbd>R</kbd> 회전, <kbd>D</kbd> 복제, <kbd>Delete</kbd> 삭제, 화살표 10mm 이동(<kbd>Shift</kbd>와 함께 100mm), <kbd>Ctrl</kbd>+<kbd>Z</kbd> 되돌리기.</li>
     <li><b>방향은 알아서 맞춰집니다.</b> 가구를 놓거나 옮기면 수납장은 벽을 등지고 문·서랍이 방 쪽으로, 책상은 벽에 붙이면 앉는 쪽이 방 쪽으로(벽과 사이를 띄우면 그 사이에 앉게), 의자는 가까운 책상·탁자를 보게 돌아갑니다. 직접 <kbd>R</kbd>로 돌린 가구는 그대로 둡니다. 위쪽 <b>🧭 방향 자동 맞춤</b>을 누르면 전체를 한 번에 다시 맞춥니다.</li>
+    <li><b>✨ 자동 배치</b>: 방 크기와 문·창문을 먼저 잡고, 들어갈 가구를 오른쪽 목록에서 모두 눌러 넣은 뒤(자리는 아무 데나) 누르면 배치 샘플이 여러 개 나옵니다. 마음에 드는 것을 누르면 그대로 놓이고, 끌어서 다듬으면 됩니다. 싫으면 <b>↶ 되돌리기</b>.</li>
     <li><b style="color:#0b7a3e">초록 숫자</b>는 선택한 가구와 벽·가구 사이 거리(통로 폭)입니다.</li>
     <li>마우스 휠로 확대·축소, 빈 곳을 끌면 화면 이동, 빈 곳을 두 번 누르면 원래 크기로 돌아옵니다.</li>
   </ul>
@@ -620,6 +622,196 @@ var IMGS = {"26313972":"/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAkGBwgHBgkIBwgKCgkLDRYP
     var n = 0;
     ['desk', 'store', 'chair'].forEach(function (kd) { S.o.forEach(function (o) { if (faceKind(o) === kd && autoFace(o, keepAxis, force)) n++; }); });
     return n;
+  }
+
+  // ---------- 자동 배치 (샘플 여러 개) ----------
+  // 벽·섬(마주보기) 위에 "자리 틀"을 놓고, 책상 한 벌(책상+보조책상+서랍+의자)을 차례로 끼워 넣는다.
+  function autoLayouts() {
+    var W = S.W, D = S.D;
+    var fixed = S.o.filter(function (o) { return o.k !== 'p' || !P[o.id]; });
+    var prods = S.o.filter(function (o) { return o.k === 'p' && P[o.id]; });
+    if (!prods.length) return [];
+    function nearWall(o) { var r = rect(o), cx = (r.l + r.r) / 2, cy = (r.t + r.b) / 2, ds = [['T', cy], ['R', W - cx], ['B', D - cy], ['L', cx]]; ds.sort(function (a, b) { return a[1] - b[1]; }); return ds[0][0]; }
+    var doors = fixed.filter(function (o) { return o.k === 'door'; }), wins = fixed.filter(function (o) { return o.k === 'win'; });
+    var OPP = { T:'B', B:'T', L:'R', R:'L' }, doorWall = doors.length ? nearWall(doors[0]) : 'B', oppWall = OPP[doorWall];
+    var sideWalls = ['T', 'R', 'B', 'L'].filter(function (x) { return x !== doorWall && x !== oppWall; });
+    var winWall = wins.length ? nearWall(wins[0]) : oppWall; if (winWall === doorWall) winWall = oppWall;
+    var FR = { T:{ ox:0, oy:0, sx:1, sy:0, ax:0, ay:1, len:W }, R:{ ox:W, oy:0, sx:0, sy:1, ax:-1, ay:0, len:D }, B:{ ox:0, oy:D, sx:1, sy:0, ax:0, ay:-1, len:W }, L:{ ox:0, oy:0, sx:0, sy:1, ax:1, ay:0, len:D } };
+    function box(f, s0, s1, d0, d1) { var ax = f.ox + s0 * f.sx + d0 * f.ax, ay = f.oy + s0 * f.sy + d0 * f.ay, bx = f.ox + s1 * f.sx + d1 * f.ax, by = f.oy + s1 * f.sy + d1 * f.ay; return { l:Math.min(ax, bx), r:Math.max(ax, bx), t:Math.min(ay, by), b:Math.max(ay, by) }; }
+
+    function build(style) {
+      var placed = [], out = {}, miss = [];
+      var G = { desk:[], side:[], ped:[], chair:[], table:[], wall:[] };
+      prods.forEach(function (o) {
+        var c = P[o.id].cat, fk = faceKind(o);
+        if (/보조책상/.test(c)) G.side.push(o);
+        else if (fk === 'desk') G.desk.push(o);
+        else if (fk === 'table') G.table.push(o);
+        else if (fk === 'chair') { if (o.w >= 900 || /소파|벤치|연결/.test(c)) G.wall.push(o); else G.chair.push(o); }
+        else if (fk === 'store' && o.h <= 800 && o.w <= 650 && o.d <= 650) G.ped.push(o);
+        else G.wall.push(o);
+      });
+      G.desk.sort(function (a, b) { return b.w * b.d - a.w * a.d; });
+      G.table.sort(function (a, b) { return b.w * b.d - a.w * a.d; });
+      G.chair.sort(function (a, b) { return (/작업용/.test(P[b.id].cat) ? 1 : 0) - (/작업용/.test(P[a.id].cat) ? 1 : 0) || b.h - a.h; });
+      G.wall.sort(function (a, b) { return b.h - a.h || b.w - a.w; });
+      fixed.forEach(function (o) {
+        var r = rect(o), gr = o.k === 'door' ? 250 : o.k === 'win' ? 650 : 0;
+        placed.push({ l:r.l - gr, r:r.r + gr, t:r.t - gr, b:r.b + gr, tall:o.k === 'win' });   // 창 앞에는 키 큰 가구만 못 놓음
+      });
+      function fits(r, tall) {
+        if (r.l < -1 || r.t < -1 || r.r > W + 1 || r.b > D + 1) return false;
+        return !placed.some(function (q) { return (!q.tall || tall) && Math.min(q.r, r.r) - Math.max(q.l, r.l) > 1 && Math.min(q.b, r.b) - Math.max(q.t, r.t) > 1; });
+      }
+      function slot(f, len, dep, tall, s0, s1, center) {
+        s0 = s0 == null ? 0 : s0; s1 = s1 == null ? f.len : s1; if (s1 - s0 < len - 0.5) return null;
+        var cands = [], s; for (s = s0 + len / 2; s <= s1 - len / 2 + 0.5; s += 50) cands.push(s);
+        if (center) { var m = (s0 + s1) / 2; cands.sort(function (a, b) { return Math.abs(a - m) - Math.abs(b - m); }); }
+        for (var i = 0; i < cands.length; i++) if (fits(box(f, cands[i] - len / 2, cands[i] + len / 2, 0, dep), tall)) return cands[i];
+        return null;
+      }
+      function put(o, f, s, dp, toward) { var sg = toward ? -1 : 1; out[o.u] = { x:Math.round(f.ox + s * f.sx + dp * f.ax), y:Math.round(f.oy + s * f.sy + dp * f.ay), r:rOf(sg * f.ax, sg * f.ay) }; }
+      // 책상 한 벌
+      var units = G.desk.map(function (dk) { return { desk:dk, side:G.side.shift(), ped:G.ped.shift(), chair:G.chair.shift() }; });
+      G.side.concat(G.ped).forEach(function (o) { G.wall.push(o); });
+      function usize(u, seatWall) {
+        var len = u.desk.w + (u.side ? u.side.w : 0), dep;
+        if (seatWall) dep = Math.max((u.chair ? 750 : 0) + u.desk.d, u.side ? u.side.d : 0);
+        else dep = Math.max(u.desk.d + (u.chair ? 650 : 0), u.side ? u.side.d : 0);
+        return [len, dep];
+      }
+      function putUnit(u, f, s, seatWall) {   // seatWall = 벽을 등지고 앉음(벽과 책상 사이에 의자)
+        var sz = usize(u, seatWall), len = sz[0], dep = sz[1], a = s - len / 2, dk = u.desk, base = seatWall ? dep - dk.d : 0;
+        var seatEdge = seatWall ? base : dk.d, dir = seatWall ? -1 : 1;
+        put(dk, f, a + dk.w / 2, base + dk.d / 2, seatWall);
+        if (u.side) put(u.side, f, a + dk.w + u.side.w / 2, seatWall ? dep - u.side.d / 2 : u.side.d / 2, seatWall);
+        if (u.ped) put(u.ped, f, a + u.ped.w / 2 + 30, seatEdge - dir * (u.ped.d / 2 + 20), seatWall);
+        if (u.chair) put(u.chair, f, a + dk.w / 2 + (u.ped ? u.ped.w / 4 : 0), seatEdge + dir * (u.chair.d / 2 - 60), !seatWall);
+        placed.push(box(f, a, a + len, 0, dep));
+      }
+      function unitMiss(u) { [u.desk, u.side, u.ped, u.chair].forEach(function (o) { if (o) miss.push(o); }); }
+      function onWalls(us, order, seatWall, center) {
+        us.forEach(function (u) {
+          var sz = usize(u, seatWall), ok = order.some(function (wn) { var s = slot(FR[wn], sz[0], sz[1], false, null, null, center); if (s === null) return false; putUnit(u, FR[wn], s, seatWall); return true; });
+          if (!ok) unitMiss(u);
+        });
+      }
+      function island(us) {   // 가운데에 서로 마주 보게
+        if (!us.length) return [];
+        var horiz = W >= D, X = horiz ? D : W, Ln = horiz ? W : D, maxDep = Math.max.apply(null, us.map(function (u) { return usize(u, false)[1]; }));
+        var mar = Ln > 4500 ? 900 : 300, lines = [X / 2], k;
+        for (k = 1; k < 4; k++) { var off = k * (2 * maxDep + 900); lines.push(X / 2 - off, X / 2 + off); }
+        lines = lines.filter(function (c) { return c - maxDep >= 300 && c + maxDep <= X - 300; }); if (!lines.length) lines = [X / 2];
+        var frames = []; lines.forEach(function (c, li) { [1, -1].forEach(function (sg) { frames.push(horiz ? { ox:0, oy:c, sx:1, sy:0, ax:0, ay:sg, len:W, li:li, used:0 } : { ox:c, oy:0, sx:0, sy:1, ax:sg, ay:0, len:D, li:li, used:0 }); }); });
+        var left = [];
+        us.forEach(function (u) {
+          var sz = usize(u, false), fs = frames.slice().sort(function (a, b) { return a.li - b.li || a.used - b.used; });
+          var ok = fs.some(function (f) { var s = slot(f, sz[0], sz[1], false, mar, f.len - mar); if (s === null) return false; putUnit(u, f, s, false); f.used += sz[0]; return true; });
+          if (!ok) left.push(u);
+        });
+        return left;
+      }
+      function wallItems(list, order) {
+        list.forEach(function (o) {
+          var tall = o.h > 1000, ok = [300, 0].some(function (clr) { return order.some(function (wn) { var f = FR[wn], s = slot(f, o.w, o.d + clr, tall); if (s === null) return false; put(o, f, s, o.d / 2, false); placed.push(box(f, s - o.w / 2, s + o.w / 2, 0, o.d + clr)); return true; }); });
+          if (!ok) miss.push(o);
+        });
+      }
+      function tables() {
+        G.table.forEach(function (tb) {
+          var cw = G.chair.length ? G.chair[0].w : 550, cap = Math.max(1, Math.floor(tb.w / (cw + 30))), chs = G.chair.splice(0, cap * 2);
+          var ring = chs.length ? 650 : 250, endm = 250, best = null;
+          (W >= D ? [0, 90] : [90, 0]).forEach(function (r) {
+            if (best) return;
+            var rw = r ? tb.d + 2 * ring : tb.w + 2 * endm, rh = r ? tb.w + 2 * endm : tb.d + 2 * ring, pts = [], x, y;
+            for (y = rh / 2; y <= D - rh / 2 + 0.5; y += 100) for (x = rw / 2; x <= W - rw / 2 + 0.5; x += 100) pts.push([x, y]);
+            pts.sort(function (a, b) { return Math.abs(a[0] - W / 2) + Math.abs(a[1] - D / 2) - Math.abs(b[0] - W / 2) - Math.abs(b[1] - D / 2); });
+            for (var i = 0; i < pts.length; i++) { var q = { l:pts[i][0] - rw / 2, r:pts[i][0] + rw / 2, t:pts[i][1] - rh / 2, b:pts[i][1] + rh / 2 }; if (fits(q, false)) { best = { x:pts[i][0], y:pts[i][1], r:r, q:q }; break; } }
+          });
+          if (!best) { miss.push(tb); chs.forEach(function (c) { G.chair.unshift(c); }); return; }
+          out[tb.u] = { x:Math.round(best.x), y:Math.round(best.y), r:best.r }; placed.push(best.q);
+          var n1 = Math.ceil(chs.length / 2);
+          chs.forEach(function (c, i) {
+            var top = i < n1, n = top ? n1 : chs.length - n1, j = top ? i : i - n1;
+            var lx = -tb.w / 2 + tb.w * (j + 0.5) / n, ly = (top ? -1 : 1) * (tb.d / 2 + c.d / 2 - 60), cr = top ? 0 : 180;
+            if (best.r) out[c.u] = { x:Math.round(best.x - ly), y:Math.round(best.y + lx), r:(cr + 90) % 360 };
+            else out[c.u] = { x:Math.round(best.x + lx), y:Math.round(best.y + ly), r:cr };
+          });
+        });
+      }
+      var deskOrder = [oppWall].concat(sideWalls, [doorWall]), storeOrder = [doorWall].concat(sideWalls.slice().reverse(), [oppWall]), left;
+      if (style === 'wall') {            // 벽 보고 앉기: 수납 먼저 문 쪽 벽에, 책상은 나머지 벽에
+        wallItems(G.wall, storeOrder); onWalls(units, deskOrder, false);
+      } else if (style === 'face') {     // 가운데 마주보기
+        left = island(units); wallItems(G.wall, deskOrder); onWalls(left, deskOrder, false);
+      } else if (style === 'window') {   // 창가(안쪽 벽)를 등지고 앉기
+        var wo = [winWall].concat(['T', 'R', 'B', 'L'].filter(function (x) { return x !== winWall && x !== doorWall; }), [doorWall]);
+        onWalls(units, wo, true); wallItems(G.wall, wo.slice().reverse());
+      } else {                           // 팀장석 분리: 가장 큰 책상은 안쪽 벽 가운데, 나머지는 마주보기
+        onWalls(units.slice(0, 1), [oppWall].concat(sideWalls), true, true);
+        left = island(units.slice(1)); wallItems(G.wall, sideWalls.concat([doorWall, oppWall])); onWalls(left, deskOrder, false);
+      }
+      tables();
+      wallItems(G.chair.splice(0), deskOrder.slice().reverse());
+      var my = 0, mx = W + 600, colW = 0;
+      miss.forEach(function (o) { if (my + o.d > Math.max(D, 3000)) { my = 0; mx += colW + 150; colW = 0; } out[o.u] = { x:Math.round(mx + o.w / 2), y:Math.round(my + o.d / 2), r:0 }; my += o.d + 150; colW = Math.max(colW, o.w); });
+      return { pos:out, miss:miss.length };
+    }
+    var defs = [['wall', '벽면형', '책상을 벽에 붙이고 가운데를 넓게 비웁니다'], ['face', '마주보기형', '책상을 가운데에 모아 서로 마주 봅니다'], ['window', '창가형', '창(안쪽 벽)을 등지고 앉아 방을 봅니다'], ['head', '팀장석 분리형', '가장 큰 책상은 안쪽에 따로, 나머지는 마주 봅니다']];
+    var seen = {}, res = [];
+    defs.forEach(function (df) {
+      var b = build(df[0]), key = JSON.stringify(b.pos); if (seen[key]) return; seen[key] = 1;
+      b.name = df[1]; b.desc = df[2]; res.push(b);
+    });
+    res.sort(function (a, b) { return a.miss - b.miss; });
+    return res;
+  }
+  function layoutThumb(L) {   // 샘플 작은 평면도
+    var pad = 200, s = el('svg', { viewBox:[-pad, -pad, S.W + pad * 2, S.D + pad * 2].join(' '), width:'100%', height:'230' });
+    s.style.cssText = 'display:block;background:#fff;border:1px solid #d9e0e7;border-radius:8px';
+    el('rect', { x:0, y:0, width:S.W, height:S.D, fill:'#fbfbf9', stroke:'#1f2933', 'stroke-width':110 }, s);
+    S.o.forEach(function (o) {
+      var ps = L.pos[o.u] || { x:o.x, y:o.y, r:o.r };
+      if (ps.x > S.W || ps.y > S.D) return;
+      var g = el('g', { transform:'translate(' + ps.x + ',' + ps.y + ') rotate(' + ps.r + ')' }, s), x0 = -o.w / 2, y0 = -o.d / 2, fk = faceKind(o), fill = '#dfe5ea';
+      if (o.k === 'door') { el('rect', { x:x0, y:y0, width:o.w, height:o.d, fill:'#fff', stroke:'#8fa3b5', 'stroke-width':20, 'stroke-dasharray':'60 50' }, g); return; }
+      if (o.k === 'win') { el('rect', { x:x0, y:y0 - 40, width:o.w, height:o.d + 80, fill:'#8ec5ff' }, g); return; }
+      if (o.k === 'col') fill = '#9aa5b1'; else if (o.k === 'box') fill = '#c9d6ea';
+      else if (fk === 'chair') fill = '#4a5560'; else if (fk === 'store' || /보조/.test(P[o.id].cat)) fill = '#f3e2bd';
+      el('rect', { x:x0, y:y0, width:o.w, height:o.d, rx:fk === 'chair' ? Math.min(o.w, o.d) * 0.2 : 0, fill:fill, stroke:'#1f2933', 'stroke-width':22 }, g);
+      if (fk === 'desk' || fk === 'store') el('line', { x1:x0 + 20, y1:-y0 - 25, x2:-x0 - 20, y2:-y0 - 25, stroke:'#e67e22', 'stroke-width':50 }, g);
+    });
+    return s;
+  }
+  function showAutoLayouts() {
+    var list = autoLayouts();
+    if (!list.length) { toast('먼저 오른쪽 목록에서 들어갈 가구를 눌러 넣어 주세요'); return; }
+    var ov = document.createElement('div');
+    ov.style.cssText = 'position:fixed;left:0;top:0;right:0;bottom:0;z-index:500;background:rgba(15,25,40,.55);display:flex;align-items:center;justify-content:center;padding:18px';
+    var bx = document.createElement('div');
+    bx.style.cssText = 'background:#fff;border-radius:14px;padding:18px 20px;width:min(1180px,100%);max-height:94vh;overflow:auto;box-shadow:0 20px 60px rgba(0,0,0,.35)';
+    bx.innerHTML = '<div style="display:flex;align-items:center;gap:12px;margin-bottom:4px"><b style="font-size:20px">✨ 자동 배치 — 마음에 드는 배치를 누르세요</b><span style="flex:1"></span><button id="alClose">닫기 ✕</button></div>'
+      + '<div style="color:#52606d;margin-bottom:12px">지금 담아 둔 가구로 만든 배치입니다. 고른 뒤 끌어서 다듬을 수 있고, 마음에 안 들면 ↶ 되돌리기를 누르세요. 주황 선 = 앉는 쪽·문 여는 쪽.</div>';
+    var grid = document.createElement('div'); grid.style.cssText = 'display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px';
+    function close() { ov.remove(); }
+    list.forEach(function (L) {
+      var c = document.createElement('div'); c.style.cssText = 'border:2px solid #d9e0e7;border-radius:12px;padding:10px;cursor:pointer;background:#f7f9fb';
+      c.onmouseenter = function () { c.style.borderColor = '#2456c8'; }; c.onmouseleave = function () { c.style.borderColor = '#d9e0e7'; };
+      c.appendChild(layoutThumb(L));
+      var cap = document.createElement('div'); cap.style.cssText = 'margin-top:8px;line-height:1.45';
+      cap.innerHTML = '<b style="font-size:17px">' + L.name + '</b><br><span style="color:#52606d">' + L.desc + '</span>' + (L.miss ? '<br><span style="color:#c0392b;font-weight:700">자리가 모자라 ' + L.miss + '개는 방 오른쪽 밖에 모아 둡니다</span>' : '');
+      c.appendChild(cap);
+      c.onclick = function () {
+        commit();
+        S.o.forEach(function (o) { var ps = L.pos[o.u]; if (ps) { o.x = ps.x; o.y = ps.y; o.r = ps.r; delete o.mr; } });
+        sel = null; close(); fitView(); draw();
+        toast(L.name + ' 배치를 적용했습니다. 끌어서 다듬으세요' + (L.miss ? ' (못 놓은 ' + L.miss + '개는 방 오른쪽 밖에 있습니다)' : ''));
+      };
+      grid.appendChild(c);
+    });
+    bx.appendChild(grid); ov.appendChild(bx); document.body.appendChild(ov);
+    ov.onclick = function (ev) { if (ev.target === ov) close(); };
+    bx.querySelector('#alClose').onclick = close;
   }
 
   // ---------- 새 가구 넣기 ----------
@@ -1633,6 +1825,7 @@ var IMGS = {"26313972":"/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAkGBwgHBgkIBwgKCgkLDRYP
     toast(good.length + '개를 배치했습니다' + (bad ? ' (번호 확인 안 된 ' + bad + '칸은 뺐습니다)' : '') + '. 끌어서 다듬으세요');
   };
 
+  document.getElementById('layBtn').onclick = showAutoLayouts;
   document.getElementById('autoBtn').onclick = function () { commit(); var n = autoAll(false, true); if (!n) hist.pop(); draw(); toast(n ? n + '개의 방향을 맞췄습니다. 마음에 안 들면 되돌리기' : '이미 방향이 맞습니다'); };
 
   renderList(); draw();
