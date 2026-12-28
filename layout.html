@@ -889,6 +889,14 @@ var IMGS = {"26313972":"/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAkGBwgHBgkIBwgKCgkLDRYP
         if (units.length < 2) weak = true;
         rowsOnWalls(units.slice(0, hf), [sideWalls[0], oppWall, sideWalls[1]], true); rowsOnWalls(units.slice(hf), [sideWalls[1], oppWall, sideWalls[0]], true);
         wallItems(G.wall, [doorWall, oppWall].concat(sideWalls));
+      } else if (style === 'lform') {    // ㄱ자: 안쪽 벽과 한쪽 옆벽을 등지고
+        var lh = Math.ceil(units.length / 2);
+        if (units.length < 2) weak = true;
+        rowsOnWalls(units.slice(0, lh), [oppWall, sideWalls[1], sideWalls[0]], true); rowsOnWalls(units.slice(lh), [sideWalls[0], sideWalls[1], oppWall], true);
+        wallItems(G.wall, [doorWall, sideWalls[1], oppWall, sideWalls[0]]);
+      } else if (style === 'oneside') {  // 한쪽 옆벽을 등지고 한 줄로, 반대쪽은 넓게
+        rowsOnWalls(units, [sideWalls[1], oppWall, sideWalls[0]], true);
+        wallItems(G.wall, [doorWall, sideWalls[0], oppWall, sideWalls[1]]);
       } else if (style === 'uform') {    // ㄷ자: 가장 큰 책상은 안쪽 벽, 나머지는 양쪽 벽을 등지고
         var ur = units.slice(1), uh = Math.ceil(ur.length / 2);
         if (units.length < 3) weak = true;
@@ -919,9 +927,9 @@ var IMGS = {"26313972":"/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAkGBwgHBgkIBwgKCgkLDRYP
       miss.forEach(function (o) { if (my + o.d > Math.max(D, 3000)) { my = 0; mx += colW + 150; colW = 0; } out[o.u] = { x:Math.round(mx + o.w / 2), y:Math.round(my + o.d / 2), r:0 }; my += o.d + 150; colW = Math.max(colW, o.w); });
       return { pos:out, miss:miss.length, weak:weak, clr:G.table.length ? tblClr : 0 };
     }
-    var defs = [['window', '안쪽 벽형', '창(안쪽 벽)을 등지고 한 줄로 앉습니다. 의자는 벽 쪽, 책상은 방 쪽'], ['sides', '양쪽 벽형', '양쪽 벽을 등지고 앉아 가운데를 비웁니다'], ['uform', 'ㄷ자형', '가장 큰 책상은 안쪽 벽, 나머지는 양쪽 벽을 등지고 앉습니다']];   // 섬형(의자가 통로 쪽으로 나오는 배치)은 보통 사무실 기준이 아니라서 샘플에서 뺌. build 의 'head'·'face' 는 남겨 둠
+    var defs = [['window', '안쪽 벽형', '창(안쪽 벽)을 등지고 한 줄로 앉습니다. 의자는 벽 쪽, 책상은 방 쪽'], ['sides', '양쪽 벽형', '양쪽 벽을 등지고 앉아 가운데를 비웁니다'], ['uform', 'ㄷ자형', '가장 큰 책상은 안쪽 벽, 나머지는 양쪽 벽을 등지고 앉습니다'], ['lform', 'ㄱ자형', '안쪽 벽과 한쪽 옆벽을 등지고 앉아 나머지를 넓게 씁니다'], ['oneside', '한쪽 벽형', '한쪽 옆벽을 등지고 한 줄로 앉고 반대쪽을 비웁니다']];   // 섬형(의자가 통로 쪽으로 나오는 배치)은 보통 사무실 기준이 아니라서 샘플에서 뺌. build 의 'head'·'face' 는 남겨 둠
     var seen = {}, res = [];
-    defs.forEach(function (df) {
+    function run(df) {
       var vs = [null], b = null;
       if (df[0] === 'face' || df[0] === 'head') {   // 섬 방향·위치를 여러 가지로 놓아 보고, 다 들어가면서 회의 탁자 둘레가 가장 넉넉한 것을 고름
         var pf = Dp >= FR[oppWall].len; vs = [];
@@ -931,8 +939,17 @@ var IMGS = {"26313972":"/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAkGBwgHBgkIBwgKCgkLDRYP
       if (b.weak) return;   // 섬이 안 들어가는 방에서는 이 모양을 보여 주지 않음
       var key = JSON.stringify(b.pos); if (seen[key]) return; seen[key] = 1;
       b.name = df[1]; b.desc = df[2]; res.push(b);
-    });
-    var ORD = { '안쪽 벽형':0, '양쪽 벽형':1, 'ㄷ자형':2, '팀장석 + 섬형':3, '섬형(마주보기)':4 };
+    }
+    defs.forEach(run);
+    // 상황에 따라 늘리고 줄임:
+    //  - 벽을 등지는 배치로는 다 못 놓거나 책상이 6개 이상이면, 자리를 덜 쓰는 섬형도 함께 보여 줌
+    //  - 다 들어가는 배치가 하나라도 있으면, 가구가 남는 배치는 보여 주지 않음 (하나도 없으면 가장 덜 남는 것만)
+    var nDesk = prods.filter(function (o) { return faceKind(o) === 'desk' && !/보조책상/.test(P[o.id].cat); }).length;
+    var least = res.length ? Math.min.apply(null, res.map(function (x) { return x.miss; })) : 1;
+    if (least > 0 || nDesk >= 6) [['head', '팀장석 + 섬형', '책상이 많을 때: 가장 큰 책상은 안쪽에서 팀을 보고, 나머지는 붙여서 마주 봅니다'], ['face', '섬형(마주보기)', '책상이 많을 때: 두 줄로 붙여 서로 마주 봅니다. 자리를 가장 덜 씁니다']].forEach(run);
+    least = res.length ? Math.min.apply(null, res.map(function (x) { return x.miss; })) : 0;
+    res = res.filter(function (x) { return x.miss === least; });
+    var ORD = { '안쪽 벽형':0, '양쪽 벽형':1, 'ㄷ자형':2, 'ㄱ자형':3, '한쪽 벽형':4, '팀장석 + 섬형':5, '섬형(마주보기)':6 };
     res.sort(function (a, b) { return a.miss - b.miss || ORD[a.name] - ORD[b.name]; });
     return res;
   }
@@ -959,10 +976,10 @@ var IMGS = {"26313972":"/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAkGBwgHBgkIBwgKCgkLDRYP
     var ov = document.createElement('div');
     ov.style.cssText = 'position:fixed;left:0;top:0;right:0;bottom:0;z-index:500;background:rgba(15,25,40,.35);display:flex;align-items:center;justify-content:center;padding:18px';
     var bx = document.createElement('div');
-    bx.style.cssText = 'background:#fff;border-radius:14px;padding:18px 20px;width:min(1180px,100%);max-height:94vh;overflow:auto;box-shadow:0 20px 60px rgba(0,0,0,.35)';
+    bx.style.cssText = 'background:#fff;border-radius:14px;padding:18px 20px;width:min(1380px,100%);max-height:94vh;overflow:auto;box-shadow:0 20px 60px rgba(0,0,0,.35)';
     bx.innerHTML = '<div style="display:flex;align-items:center;gap:12px;margin-bottom:4px"><b style="font-size:20px">✨ 자동 배치 — 마음에 드는 배치를 누르세요</b><span style="flex:1"></span><button id="alClose">닫기 ✕</button></div>'
       + '<div style="color:#52606d;margin-bottom:12px">지금 담아 둔 가구로 만든 배치입니다. 고른 뒤 끌어서 다듬을 수 있고, 마음에 안 들면 ↶ 되돌리기를 누르세요. 주황 선 = 앉는 쪽·문 여는 쪽. <b>맨 윗줄을 마우스로 잡고 끌면 이 창이 움직입니다.</b></div>';
-    var grid = document.createElement('div'); grid.style.cssText = 'display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px';
+    var grid = document.createElement('div'); grid.style.cssText = 'display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px';
     function close() { ov.remove(); }
     list.forEach(function (L) {
       var c = document.createElement('div'); c.style.cssText = 'border:2px solid #d9e0e7;border-radius:12px;padding:10px;cursor:pointer;background:#f7f9fb';
