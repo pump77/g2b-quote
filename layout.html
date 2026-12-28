@@ -745,8 +745,9 @@ var IMGS = {"26313972":"/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAkGBwgHBgkIBwgKCgkLDRYP
     var FR = { T:{ ox:0, oy:0, sx:1, sy:0, ax:0, ay:1, len:W }, R:{ ox:W, oy:0, sx:0, sy:1, ax:-1, ay:0, len:D }, B:{ ox:0, oy:D, sx:1, sy:0, ax:0, ay:-1, len:W }, L:{ ox:0, oy:0, sx:0, sy:1, ax:1, ay:0, len:D } };
     function box(f, s0, s1, d0, d1) { var ax = f.ox + s0 * f.sx + d0 * f.ax, ay = f.oy + s0 * f.sy + d0 * f.ay, bx = f.ox + s1 * f.sx + d1 * f.ax, by = f.oy + s1 * f.sy + d1 * f.ay; return { l:Math.min(ax, bx), r:Math.max(ax, bx), t:Math.min(ay, by), b:Math.max(ay, by) }; }
 
-    function build(style) {
-      var placed = [], out = {}, miss = [];
+    var Dp = (oppWall === 'T' || oppWall === 'B') ? D : W;   // 안쪽 벽에서 문 쪽 벽까지 거리
+    function build(style, v) {
+      var placed = [], out = {}, miss = [], weak = false;   // weak = 섬을 못 만들어 벽으로 돌린 경우
       var G = { desk:[], side:[], ped:[], chair:[], table:[], wall:[] };
       prods.forEach(function (o) {
         var c = P[o.id].cat, fk = faceKind(o);
@@ -754,7 +755,7 @@ var IMGS = {"26313972":"/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAkGBwgHBgkIBwgKCgkLDRYP
         else if (fk === 'desk') G.desk.push(o);
         else if (fk === 'table') G.table.push(o);
         else if (fk === 'chair') { if (o.w >= 900 || /소파|벤치|연결/.test(c)) G.wall.push(o); else G.chair.push(o); }
-        else if (fk === 'store' && o.h <= 800 && o.w <= 650 && o.d <= 650) G.ped.push(o);
+        else if (fk === 'store' && /서랍/.test(c) && o.h <= 800 && o.w <= 650 && o.d <= 650) G.ped.push(o);
         else G.wall.push(o);
       });
       G.desk.sort(function (a, b) { return b.w * b.d - a.w * a.d; });
@@ -796,26 +797,45 @@ var IMGS = {"26313972":"/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAkGBwgHBgkIBwgKCgkLDRYP
         placed.push(box(f, a, a + len, 0, dep));
       }
       function unitMiss(u) { [u.desk, u.side, u.ped, u.chair].forEach(function (o) { if (o) miss.push(o); }); }
-      function onWalls(us, order, seatWall, center) {
-        us.forEach(function (u) {
-          var sz = usize(u, seatWall), ok = order.some(function (wn) { var s = slot(FR[wn], sz[0], sz[1], false, null, null, center); if (s === null) return false; putUnit(u, FR[wn], s, seatWall); return true; });
-          if (!ok) unitMiss(u);
+      // 책상 여러 벌을 틈 없이 한 줄로 붙인 묶음
+      function rowLen(us, sw) { return us.reduce(function (s, u) { return s + usize(u, sw)[0]; }, 0); }
+      function rowDep(us, sw) { return us.reduce(function (s, u) { return Math.max(s, usize(u, sw)[1]); }, 0); }
+      function rowFits(us, f, a, sw) { return !us.length || fits(box(f, a, a + rowLen(us, sw), 0, rowDep(us, sw)), false); }
+      function rowPut(us, f, a, sw) { us.forEach(function (u) { var l = usize(u, sw)[0]; putUnit(u, f, a + l / 2, sw); a += l; }); }
+      function rowsOnWalls(us, order, sw) {   // 벽마다 들어가는 만큼을 한 줄로 붙여 벽 가운데에
+        var rest = us.slice();
+        order.forEach(function (wn) {
+          var f = FR[wn], n;
+          for (n = rest.length; n > 0; n--) {
+            var part = rest.slice(0, n), L = rowLen(part, sw), s = slot(f, L, rowDep(part, sw), false, null, null, true);
+            if (s !== null) { rowPut(part, f, s - L / 2, sw); rest = rest.slice(n); break; }
+          }
         });
+        rest.forEach(unitMiss);
       }
-      function island(us) {   // 가운데에 서로 마주 보게
-        if (!us.length) return [];
-        var horiz = W >= D, X = horiz ? D : W, Ln = horiz ? W : D, maxDep = Math.max.apply(null, us.map(function (u) { return usize(u, false)[1]; }));
-        var mar = Ln > 4500 ? 900 : 300, lines = [X / 2], k;
-        for (k = 1; k < 4; k++) { var off = k * (2 * maxDep + 900); lines.push(X / 2 - off, X / 2 + off); }
-        lines = lines.filter(function (c) { return c - maxDep >= 300 && c + maxDep <= X - 300; }); if (!lines.length) lines = [X / 2];
-        var frames = []; lines.forEach(function (c, li) { [1, -1].forEach(function (sg) { frames.push(horiz ? { ox:0, oy:c, sx:1, sy:0, ax:0, ay:sg, len:W, li:li, used:0 } : { ox:c, oy:0, sx:0, sy:1, ax:sg, ay:0, len:D, li:li, used:0 }); }); });
-        var left = [];
-        us.forEach(function (u) {
-          var sz = usize(u, false), fs = frames.slice().sort(function (a, b) { return a.li - b.li || a.used - b.used; });
-          var ok = fs.some(function (f) { var s = slot(f, sz[0], sz[1], false, mar, f.len - mar); if (s === null) return false; putUnit(u, f, s, false); f.used += sz[0]; return true; });
-          if (!ok) left.push(u);
-        });
-        return left;
+      // 섬(마주보기): 책상을 두 줄로 나눠 등을 맞대고 붙인다. perp = 섬이 안쪽 벽과 직각으로 뻗음
+      function sideF(perp, c, g) { var F = FR[oppWall]; return perp ? { ox:F.ox + c * F.sx, oy:F.oy + c * F.sy, sx:F.ax, sy:F.ay, ax:g * F.sx, ay:g * F.sy, len:Dp } : { ox:F.ox + c * F.ax, oy:F.oy + c * F.ay, sx:F.sx, sy:F.sy, ax:g * F.ax, ay:g * F.ay, len:F.len }; }
+      function island(us, v, lo, cmin, okC) {   // 놓았으면 섬 중심선 위치, 못 놓았으면 null
+        var A = us.filter(function (u, i) { return i % 2 === 0; }), B = us.filter(function (u, i) { return i % 2 === 1; });
+        var LA = rowLen(A, false), LB = rowLen(B, false), L = Math.max(LA, LB), dA = rowDep(A, false), dB = rowDep(B, false);
+        var X = v.perp ? FR[oppWall].len : Dp, Ln = v.perp ? Dp : FR[oppWall].len, i;
+        lo = lo || 0;
+        var c0 = (cmin || 300) + dA, c1 = X - 300 - dB, cLow = (cmin || 900) + dA, cHigh = X - 900 - dB;
+        var cWant = v.c === 0 ? (cLow + cHigh) / 2 : v.c === 1 ? cLow : cHigh, aWant = v.a === 1 ? lo : Math.max(lo, (lo + Ln - L) / 2);
+        var cs = [], as = [];
+        for (i = c0; i <= c1 + 0.5; i += 100) cs.push(i);
+        for (i = lo; i <= Ln - L + 0.5; i += 100) as.push(i);
+        if (cWant >= c0 && cWant <= c1) cs.push(cWant); if (aWant >= lo && aWant <= Ln - L) as.push(aWant);
+        cs.sort(function (a, b) { return Math.abs(a - cWant) - Math.abs(b - cWant); }); as.sort(function (a, b) { return Math.abs(a - aWant) - Math.abs(b - aWant); });
+        for (var ci = 0; ci < cs.length; ci++) {
+          if (okC && !okC(cs[ci])) continue;
+          var fA = sideF(v.perp, cs[ci], -1), fB = sideF(v.perp, cs[ci], 1);
+          for (var ai = 0; ai < as.length; ai++) {
+            var a = as[ai];
+            if (rowFits(A, fA, a + (L - LA) / 2, false) && rowFits(B, fB, a + (L - LB) / 2, false)) { rowPut(A, fA, a + (L - LA) / 2, false); rowPut(B, fB, a + (L - LB) / 2, false); return cs[ci]; }
+          }
+        }
+        return null;
       }
       function wallItems(list, order) {
         list.forEach(function (o) {
@@ -823,57 +843,101 @@ var IMGS = {"26313972":"/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAkGBwgHBgkIBwgKCgkLDRYP
           if (!ok) miss.push(o);
         });
       }
-      function tables() {
+      var tblClr = 9999;
+      function clrOf(q) {   // 주변이 얼마나 비었나 (벽은 조금 가까워도 괜찮게)
+        var m = Math.min(q.l, q.t, W - q.r, D - q.b) + 300;
+        placed.forEach(function (p) { if (p.tall) return; var gx = Math.max(0, p.l - q.r, q.l - p.r), gy = Math.max(0, p.t - q.b, q.t - p.b); m = Math.min(m, Math.sqrt(gx * gx + gy * gy)); });
+        return Math.min(m, 1500);
+      }
+      function tables() {   // 회의 탁자는 가장 넓게 비어 있는 자리에, 남는 의자는 탁자 양 끝에
         G.table.forEach(function (tb) {
-          var cw = G.chair.length ? G.chair[0].w : 550, cap = Math.max(1, Math.floor(tb.w / (cw + 30))), chs = G.chair.splice(0, cap * 2);
-          var ring = chs.length ? 650 : 250, endm = 250, best = null;
-          (W >= D ? [0, 90] : [90, 0]).forEach(function (r) {
+          var cw = G.chair.length ? G.chair[0].w : 550, cap = Math.max(1, Math.floor(tb.w / (cw + 30)));
+          var nSide = Math.min(G.chair.length, cap * 2), nEnd = tb.d >= 700 ? Math.min(2, G.chair.length - nSide) : 0, tries = [];
+          if (nEnd > 0) tries.push([nSide, nEnd, 650]); tries.push([nSide, 0, 650]); tries.push([nSide, 0, 520]); tries.push([0, 0, 250]);   // 좁으면 의자 둘레를 줄이고, 그래도 안 되면 탁자만
+          var best = null, use = null;
+          tries.forEach(function (tr) {
             if (best) return;
-            var rw = r ? tb.d + 2 * ring : tb.w + 2 * endm, rh = r ? tb.w + 2 * endm : tb.d + 2 * ring, pts = [], x, y;
-            for (y = rh / 2; y <= D - rh / 2 + 0.5; y += 100) for (x = rw / 2; x <= W - rw / 2 + 0.5; x += 100) pts.push([x, y]);
-            pts.sort(function (a, b) { return Math.abs(a[0] - W / 2) + Math.abs(a[1] - D / 2) - Math.abs(b[0] - W / 2) - Math.abs(b[1] - D / 2); });
-            for (var i = 0; i < pts.length; i++) { var q = { l:pts[i][0] - rw / 2, r:pts[i][0] + rw / 2, t:pts[i][1] - rh / 2, b:pts[i][1] + rh / 2 }; if (fits(q, false)) { best = { x:pts[i][0], y:pts[i][1], r:r, q:q }; break; } }
+            var ring = tr[2], endm = tr[1] ? 650 : 250;
+            (W >= D ? [0, 90] : [90, 0]).forEach(function (r) {
+              var rw = r ? tb.d + 2 * ring : tb.w + 2 * endm, rh = r ? tb.w + 2 * endm : tb.d + 2 * ring, x, y;
+              for (y = rh / 2; y <= D - rh / 2 + 0.5; y += 100) for (x = rw / 2; x <= W - rw / 2 + 0.5; x += 100) {
+                var q = { l:x - rw / 2, r:x + rw / 2, t:y - rh / 2, b:y + rh / 2 }; if (!fits(q, false)) continue;
+                var m = clrOf(q), dc = Math.abs(x - W / 2) + Math.abs(y - D / 2);
+                if (!best || m > best.m + 1 || (Math.abs(m - best.m) <= 1 && dc < best.dc - 1)) best = { x:x, y:y, r:r, q:q, m:m, dc:dc };
+              }
+            });
+            if (best) use = tr;
           });
-          if (!best) { miss.push(tb); chs.forEach(function (c) { G.chair.unshift(c); }); return; }
-          out[tb.u] = { x:Math.round(best.x), y:Math.round(best.y), r:best.r }; placed.push(best.q);
+          if (!best) { miss.push(tb); return; }
+          var chs = G.chair.splice(0, use[0]), ends = G.chair.splice(0, use[1]);
+          out[tb.u] = { x:Math.round(best.x), y:Math.round(best.y), r:best.r }; placed.push(best.q); tblClr = Math.min(tblClr, best.m);
+          function seatAt(c, lx, ly, cr) {
+            if (best.r) out[c.u] = { x:Math.round(best.x - ly), y:Math.round(best.y + lx), r:(cr + 90) % 360 };
+            else out[c.u] = { x:Math.round(best.x + lx), y:Math.round(best.y + ly), r:cr };
+          }
           var n1 = Math.ceil(chs.length / 2);
           chs.forEach(function (c, i) {
             var top = i < n1, n = top ? n1 : chs.length - n1, j = top ? i : i - n1;
-            var lx = -tb.w / 2 + tb.w * (j + 0.5) / n, ly = (top ? -1 : 1) * (tb.d / 2 + c.d / 2 - 60), cr = top ? 0 : 180;
-            if (best.r) out[c.u] = { x:Math.round(best.x - ly), y:Math.round(best.y + lx), r:(cr + 90) % 360 };
-            else out[c.u] = { x:Math.round(best.x + lx), y:Math.round(best.y + ly), r:cr };
+            seatAt(c, -tb.w / 2 + tb.w * (j + 0.5) / n, (top ? -1 : 1) * (tb.d / 2 + c.d / 2 - 60), top ? 0 : 180);
           });
+          ends.forEach(function (c, i) { seatAt(c, (i ? 1 : -1) * (tb.w / 2 + c.d / 2 - 60), 0, i ? 90 : 270); });
         });
       }
-      var deskOrder = [oppWall].concat(sideWalls, [doorWall]), storeOrder = [doorWall].concat(sideWalls.slice().reverse(), [oppWall]), left;
-      if (style === 'wall') {            // 벽 보고 앉기: 수납 먼저 문 쪽 벽에, 책상은 나머지 벽에
-        wallItems(G.wall, storeOrder); onWalls(units, deskOrder, false);
-      } else if (style === 'face') {     // 가운데 마주보기
-        left = island(units); wallItems(G.wall, deskOrder); onWalls(left, deskOrder, false);
-      } else if (style === 'window') {   // 창가(안쪽 벽)를 등지고 앉기
+      var deskOrder = [oppWall].concat(sideWalls, [doorWall]), storeOrder = sideWalls.concat([doorWall, oppWall]);
+      if (style === 'sides') {           // 양쪽 벽을 등지고 앉아 가운데를 사이에 두고 마주 봄
+        var hf = Math.ceil(units.length / 2);
+        if (units.length < 2) weak = true;
+        rowsOnWalls(units.slice(0, hf), [sideWalls[0], oppWall, sideWalls[1]], true); rowsOnWalls(units.slice(hf), [sideWalls[1], oppWall, sideWalls[0]], true);
+        wallItems(G.wall, [doorWall, oppWall].concat(sideWalls));
+      } else if (style === 'uform') {    // ㄷ자: 가장 큰 책상은 안쪽 벽, 나머지는 양쪽 벽을 등지고
+        var ur = units.slice(1), uh = Math.ceil(ur.length / 2);
+        if (units.length < 3) weak = true;
+        rowsOnWalls(units.slice(0, 1), [oppWall].concat(sideWalls), true);
+        rowsOnWalls(ur.slice(0, uh), [sideWalls[0], sideWalls[1], oppWall], true); rowsOnWalls(ur.slice(uh), [sideWalls[1], sideWalls[0], oppWall], true);
+        wallItems(G.wall, [doorWall, oppWall].concat(sideWalls));
+      } else if (style === 'window') {   // 창(안쪽 벽)을 등지고 방을 보고 앉기
         var wo = [winWall].concat(['T', 'R', 'B', 'L'].filter(function (x) { return x !== winWall && x !== doorWall; }), [doorWall]);
-        onWalls(units, wo, true); wallItems(G.wall, wo.slice().reverse());
-      } else {                           // 팀장석 분리: 가장 큰 책상은 안쪽 벽 가운데, 나머지는 마주보기
-        onWalls(units.slice(0, 1), [oppWall].concat(sideWalls), true, true);
-        left = island(units.slice(1)); wallItems(G.wall, sideWalls.concat([doorWall, oppWall])); onWalls(left, deskOrder, false);
+        rowsOnWalls(units, wo, true); wallItems(G.wall, wo.slice().reverse());
+      } else if (style === 'face') {     // 섬형: 가운데에 모아 서로 마주 보기
+        if (units.length < 2 || island(units, v) === null) { weak = true; rowsOnWalls(units, deskOrder, false); }
+        wallItems(G.wall, storeOrder);
+      } else {                           // 팀장석 + 섬: 가장 큰 책상이 안쪽에서 팀을 바라봄
+        var head = units[0], rest = units.slice(1), hs = usize(head, true), F0 = FR[oppWall], done = false;
+        if (rest.length && v.perp) {     // 팀장석이 섬 머리(안쪽 벽)에
+          var hc = island(rest, v, hs[1] + 300, null, function (c) { return fits(box(F0, c - hs[0] / 2, c + hs[0] / 2, 0, hs[1]), false); });
+          if (hc !== null) { putUnit(head, F0, hc, true); done = true; }
+        }
+        if (!done) {
+          rowsOnWalls([head], [oppWall].concat(sideWalls), true);
+          if (rest.length < 2 || island(rest, { perp:false, c:v.c, a:v.a }, 0, hs[1] + 900) === null) { weak = true; rowsOnWalls(rest, sideWalls.concat([doorWall]), false); }
+        }
+        wallItems(G.wall, storeOrder);
       }
       tables();
       wallItems(G.chair.splice(0), deskOrder.slice().reverse());
       var my = 0, mx = W + 600, colW = 0;
       miss.forEach(function (o) { if (my + o.d > Math.max(D, 3000)) { my = 0; mx += colW + 150; colW = 0; } out[o.u] = { x:Math.round(mx + o.w / 2), y:Math.round(my + o.d / 2), r:0 }; my += o.d + 150; colW = Math.max(colW, o.w); });
-      return { pos:out, miss:miss.length };
+      return { pos:out, miss:miss.length, weak:weak, clr:G.table.length ? tblClr : 0 };
     }
-    var defs = [['wall', '벽면형', '책상을 벽에 붙이고 가운데를 넓게 비웁니다'], ['face', '마주보기형', '책상을 가운데에 모아 서로 마주 봅니다'], ['window', '창가형', '창(안쪽 벽)을 등지고 앉아 방을 봅니다'], ['head', '팀장석 분리형', '가장 큰 책상은 안쪽에 따로, 나머지는 마주 봅니다']];
+    var defs = [['window', '안쪽 벽형', '창(안쪽 벽)을 등지고 한 줄로 앉습니다. 의자는 벽 쪽, 책상은 방 쪽'], ['sides', '양쪽 벽형', '양쪽 벽을 등지고 앉아 가운데를 비웁니다'], ['uform', 'ㄷ자형', '가장 큰 책상은 안쪽 벽, 나머지는 양쪽 벽을 등지고 앉습니다']];   // 섬형(의자가 통로 쪽으로 나오는 배치)은 보통 사무실 기준이 아니라서 샘플에서 뺌. build 의 'head'·'face' 는 남겨 둠
     var seen = {}, res = [];
     defs.forEach(function (df) {
-      var b = build(df[0]), key = JSON.stringify(b.pos); if (seen[key]) return; seen[key] = 1;
+      var vs = [null], b = null;
+      if (df[0] === 'face' || df[0] === 'head') {   // 섬 방향·위치를 여러 가지로 놓아 보고, 다 들어가면서 회의 탁자 둘레가 가장 넉넉한 것을 고름
+        var pf = Dp >= FR[oppWall].len; vs = [];
+        [pf, !pf].forEach(function (pp) { [0, 1, 2].forEach(function (cc) { [0, 1].forEach(function (aa) { vs.push({ perp:pp, c:cc, a:aa }); }); }); });
+      }
+      vs.forEach(function (vv, vi) { var x = build(df[0], vv); x.sc = -x.miss * 1e6 - (x.weak ? 5e5 : 0) + Math.floor(Math.min(x.clr, 1200) / 300) * 300 - vi * 10; if (!b || x.sc > b.sc) b = x; });
+      if (b.weak) return;   // 섬이 안 들어가는 방에서는 이 모양을 보여 주지 않음
+      var key = JSON.stringify(b.pos); if (seen[key]) return; seen[key] = 1;
       b.name = df[1]; b.desc = df[2]; res.push(b);
     });
-    res.sort(function (a, b) { return a.miss - b.miss; });
+    var ORD = { '안쪽 벽형':0, '양쪽 벽형':1, 'ㄷ자형':2, '팀장석 + 섬형':3, '섬형(마주보기)':4 };
+    res.sort(function (a, b) { return a.miss - b.miss || ORD[a.name] - ORD[b.name]; });
     return res;
   }
   function layoutThumb(L) {   // 샘플 작은 평면도
-    var pad = 200, s = el('svg', { viewBox:[-pad, -pad, S.W + pad * 2, S.D + pad * 2].join(' '), width:'100%', height:'230' });
+    var pad = 200, s = el('svg', { viewBox:[-pad, -pad, S.W + pad * 2, S.D + pad * 2].join(' '), width:'100%', height:'300' });
     s.style.cssText = 'display:block;background:#fff;border:1px solid #d9e0e7;border-radius:8px';
     el('rect', { x:0, y:0, width:S.W, height:S.D, fill:'#fbfbf9', stroke:'#1f2933', 'stroke-width':110 }, s);
     S.o.forEach(function (o) {
@@ -936,8 +1000,122 @@ var IMGS = {"26313972":"/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAkGBwgHBgkIBwgKCgkLDRYP
   function addProduct(id, at) {
     var p = P[id]; commit();
     var o = { u:uidN++, k:'p', r:0, x:0, y:0 }; setProd(o, p);
-    if (at) place(o, at.x, at.y); else { var s = freeSpot(p.w, p.d); o.x = s[0]; o.y = s[1]; }
-    S.o.push(o); autoFace(o); sel = o.u; draw();
+    var smart = false;
+    if (at) place(o, at.x, at.y); else if (!(smart = smartSpot(o))) { var s = freeSpot(p.w, p.d); o.x = s[0]; o.y = s[1]; }
+    S.o.push(o); if (!smart) autoFace(o); sel = o.u; draw();
+  }
+  // ---------- 눌러서 넣을 때 알아서 자리 잡기 ----------
+  // 의자 → 빈 책상 앞·회의 탁자 옆, 보조책상·서랍 → 책상 옆·아래, 수납장 → 벽(있던 수납장 옆), 책상 → 있던 책상 옆에 한 줄로.
+  // 자리를 잡았으면 true (o.x, o.y, o.r 을 정함). 마땅한 자리가 없으면 false → 예전처럼 빈 곳에.
+  function smartSpot(o) {
+    var c = P[o.id].cat, fk = faceKind(o);
+    function isAux(q) { return q.k === 'p' && P[q.id] && /보조책상/.test(P[q.id].cat); }
+    function isChair(q) { return q.k === 'p' && P[q.id] && faceKind(q) === 'chair'; }
+    function isPed(q) { return q.k === 'p' && P[q.id] && /서랍/.test(P[q.id].cat) && q.h <= 800 && q.w <= 650 && q.d <= 650; }
+    function mains() { return S.o.filter(function (q) { return q.k === 'p' && P[q.id] && faceKind(q) === 'desk' && !isAux(q); }); }
+    function W2(m, lx, ly) { var t = m.r * Math.PI / 180, cs = Math.round(Math.cos(t)), sn = Math.round(Math.sin(t)); return [m.x + lx * cs - ly * sn, m.y + lx * sn + ly * cs]; }
+    function L2(m, q) { var t = m.r * Math.PI / 180, cs = Math.round(Math.cos(t)), sn = Math.round(Math.sin(t)), dx = q.x - m.x, dy = q.y - m.y; return [dx * cs + dy * sn, -dx * sn + dy * cs]; }
+    function rc(x, y, r) { var w = r % 180 ? o.d : o.w, h = r % 180 ? o.w : o.d; return { l:x - w / 2, r:x + w / 2, t:y - h / 2, b:y + h / 2 }; }
+    function ok(R, allow) {
+      if (R.l < -1 || R.t < -1 || R.r > S.W + 1 || R.b > S.D + 1) return false;
+      return !S.o.some(function (q) { if (q.k === 'win' || (allow && allow.indexOf(q) >= 0)) return false; var b = rect(q); return Math.min(b.r, R.r) - Math.max(b.l, R.l) > 5 && Math.min(b.b, R.b) - Math.max(b.t, R.t) > 5; });
+    }
+    function set(x, y, r) { o.x = Math.round(x); o.y = Math.round(y); o.r = ((r % 360) + 360) % 360; return true; }
+    function tryAt(m, lx, ly, dr, allow) { var p2 = W2(m, lx, ly), r = (m.r + dr) % 360; return ok(rc(p2[0], p2[1], r), allow) ? set(p2[0], p2[1], r) : false; }
+    var i, M = mains();
+    // 의자
+    function deskSeat() {
+      for (i = 0; i < M.length; i++) {
+        var m = M[i], has = S.o.some(function (q) { if (!isChair(q)) return false; var l = L2(m, q); return Math.abs(l[0]) < m.w / 2 && l[1] > m.d / 2 - 250 && l[1] < m.d / 2 + 800; });
+        if (has) continue;
+        var peds = S.o.filter(function (q) { if (!isPed(q)) return false; var l = L2(m, q); return Math.abs(l[0]) < m.w / 2 && Math.abs(l[1]) < m.d / 2; });
+        var sx = peds.length ? (L2(m, peds[0])[0] < 0 ? 1 : -1) * peds[0].w / 4 : 0;
+        if (tryAt(m, sx, m.d / 2 + o.d / 2 - 60, 180, [m].concat(peds))) return true;
+      }
+      return false;
+    }
+    function tableSeat() {
+      var T = S.o.filter(function (q) { return q.k === 'p' && P[q.id] && faceKind(q) === 'table'; });
+      for (i = 0; i < T.length; i++) {
+        var tb = T[i], cap = Math.max(1, Math.floor(tb.w / (o.w + 30))), slots = [], j, off = tb.d / 2 + o.d / 2 - 60;
+        for (j = 0; j < cap; j++) slots.push([-tb.w / 2 + tb.w * (j + 0.5) / cap, -off, 0]);
+        for (j = 0; j < cap; j++) slots.push([-tb.w / 2 + tb.w * (j + 0.5) / cap, off, 180]);
+        if (tb.d >= 700) { slots.push([-(tb.w / 2 + o.d / 2 - 60), 0, 270]); slots.push([tb.w / 2 + o.d / 2 - 60, 0, 90]); }
+        for (j = 0; j < slots.length; j++) {
+          var p2 = W2(tb, slots[j][0], slots[j][1]);
+          if (S.o.some(function (q) { return isChair(q) && Math.abs(q.x - p2[0]) < 300 && Math.abs(q.y - p2[1]) < 300; })) continue;
+          if (tryAt(tb, slots[j][0], slots[j][1], slots[j][2], [tb])) return true;
+        }
+      }
+      return false;
+    }
+    if (fk === 'chair') {
+      if (o.w >= 900 || /소파|벤치|연결|라운지/.test(c)) return false;
+      return /작업용/.test(c) ? (deskSeat() || tableSeat()) : (tableSeat() || deskSeat());
+    }
+    // 보조책상: 보조책상이 없는 책상 옆에, 뒤쪽 줄을 맞춰
+    if (isAux(o)) {
+      for (i = 0; i < M.length; i++) {
+        var m1 = M[i], g1 = rect(m1);
+        if (S.o.some(function (q) { if (!isAux(q)) return false; var b = rect(q); return Math.max(0, b.l - g1.r, g1.l - b.r) < 60 && Math.max(0, b.t - g1.b, g1.t - b.b) < 60; })) continue;
+        if (tryAt(m1, m1.w / 2 + o.w / 2, (o.d - m1.d) / 2, 0) || tryAt(m1, -(m1.w / 2 + o.w / 2), (o.d - m1.d) / 2, 0)) return true;
+      }
+      return false;
+    }
+    // 서랍(이동형): 서랍이 없는 책상 아래, 앉는 쪽 왼편
+    if (isPed(o)) {
+      for (i = 0; i < M.length; i++) {
+        var m2 = M[i];
+        if (S.o.some(function (q) { if (!isPed(q)) return false; var l = L2(m2, q); return Math.abs(l[0]) < m2.w / 2 && Math.abs(l[1]) < m2.d / 2; })) continue;
+        if (o.w + 60 > m2.w / 2 || o.d + 40 > m2.d) continue;
+        var chs = S.o.filter(function (q) { if (!isChair(q)) return false; var l = L2(m2, q); return Math.abs(l[0]) < m2.w / 2 && l[1] > 0 && l[1] < m2.d / 2 + 800; });
+        if (tryAt(m2, -m2.w / 2 + o.w / 2 + 30, m2.d / 2 - o.d / 2 - 20, 0, [m2].concat(chs))) return true;
+      }
+    }
+    // 수납장: 벽에 등을 대고, 이미 있는 수납장 옆부터 (없으면 구석부터)
+    if (fk === 'store') {
+      var st = S.o.filter(function (q) { return q.k === 'p' && P[q.id] && faceKind(q) === 'store' && !isPed(q); }).map(rect), best = null, tall = o.h > 1000;
+      var wins = S.o.filter(function (q) { return q.k === 'win'; }).map(rect);
+      [[0, 0], [270, 1], [90, 2], [180, 3]].forEach(function (wl) {
+        var r = wl[0], hor = !(r % 180), n = hor ? S.W : S.D, half = o.w / 2, s;
+        for (s = half; s <= n - half + 0.5; s += 50) {
+          var x = hor ? s : (r === 270 ? o.d / 2 : S.W - o.d / 2), y = hor ? (r === 0 ? o.d / 2 : S.D - o.d / 2) : s, R = rc(x, y, r);
+          if (!ok(R)) continue;
+          if (tall && wins.some(function (b) { return hor ? (Math.abs((r === 0 ? 0 : S.D) - (b.t + b.b) / 2) < 300 && Math.min(b.r, R.r) - Math.max(b.l, R.l) > 5) : (Math.abs((r === 270 ? 0 : S.W) - (b.l + b.r) / 2) < 300 && Math.min(b.b, R.b) - Math.max(b.t, R.t) > 5); })) continue;
+          var d = 1e9; st.forEach(function (b) { var gx = Math.max(0, b.l - R.r, R.l - b.r), gy = Math.max(0, b.t - R.b, R.t - b.b); d = Math.min(d, gx + gy); });
+          var sc = st.length ? d * 10 + wl[1] : wl[1] * 1e6 + s;
+          if (!best || sc < best.sc) best = { sc:sc, x:x, y:y, r:r };
+        }
+      });
+      return best ? set(best.x, best.y, best.r) : false;
+    }
+    // 탁자: 의자 놓을 둘레(650)를 두고, 가장 넓게 비어 있는 자리 한가운데에
+    if (fk === 'table') {
+      var obs = S.o.filter(function (q) { return q.k !== 'win'; }).map(rect), bt = null;
+      [0, 90].forEach(function (r) {
+        var w = (r ? o.d : o.w) + 1300, h = (r ? o.w : o.d) + 1300, x, y;
+        for (y = h / 2; y <= S.D - h / 2 + 0.5; y += 100) for (x = w / 2; x <= S.W - w / 2 + 0.5; x += 100) {
+          var R = { l:x - w / 2, r:x + w / 2, t:y - h / 2, b:y + h / 2 }, m = Math.min(R.l, R.t, S.W - R.r, S.D - R.b) + 300, hit = false;
+          for (var k = 0; k < obs.length && !hit; k++) { var b = obs[k], gx = Math.max(0, b.l - R.r, R.l - b.r), gy = Math.max(0, b.t - R.b, R.t - b.b); if (gx === 0 && gy === 0) hit = true; else m = Math.min(m, Math.sqrt(gx * gx + gy * gy)); }
+          if (hit) continue;
+          var dc = Math.abs(x - S.W / 2) + Math.abs(y - S.D / 2);
+          if (!bt || m > bt.m + 1 || (Math.abs(m - bt.m) <= 1 && dc < bt.dc - 1)) bt = { m:m, dc:dc, x:x, y:y, r:r };
+        }
+      });
+      return bt ? set(bt.x, bt.y, bt.r) : false;
+    }
+    // 책상: 첫 책상은 벽을 등지고, 다음부터는 있던 책상 옆에 줄을 맞춰 한 줄로, 줄이 차면 통로 건너편에
+    if (fk === 'desk') {
+      if (!M.length) { for (var fx = o.w / 2 + 300; fx <= S.W - o.w / 2; fx += 100) if (ok(rc(fx, 750 + o.d / 2, 180))) return set(fx, 750 + o.d / 2, 180); }   // 첫 책상: 위쪽 벽을 등지고(벽과 책상 사이에 의자 자리)
+      for (i = M.length - 1; i >= 0; i--) {
+        var m3 = M[i], x0 = -m3.w / 2, x1 = m3.w / 2;
+        S.o.forEach(function (q) { if (!isAux(q)) return; var l = L2(m3, q); if (Math.abs(l[1]) < m3.d / 2 + q.d / 2 && Math.abs(l[0]) < m3.w / 2 + q.w / 2 + 60) { x0 = Math.min(x0, l[0] - q.w / 2); x1 = Math.max(x1, l[0] + q.w / 2); } });
+        var by = (o.d - m3.d) / 2;
+        if (tryAt(m3, x1 + o.w / 2, by, 0) || tryAt(m3, x0 - o.w / 2, by, 0)) return true;
+      }
+      for (i = 0; i < M.length; i++) if (tryAt(M[i], 0, -(M[i].d / 2 + 1500 + o.d / 2), 180)) return true;   // 줄이 꽉 찼으면 통로(1.5m) 건너편에 마주 보는 새 줄
+    }
+    return false;
   }
   // 파티션은 서로 눈이 마주치지 않게 하려는 것 → 앉은 사람이 바라보는 쪽(책상 뒤)에 다른 자리가 있을 때 책상 길이만큼,
   // 바로 옆에 다른 자리가 있을 때 책상 깊이만큼 놓는다. 옆에 붙은 보조책상까지 한 길이로 친다.
