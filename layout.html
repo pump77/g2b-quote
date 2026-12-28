@@ -33,9 +33,12 @@
   .roomBox input[type=number] { width:96px; padding:7px 8px; font-size:18px; font-weight:700; border:2px solid #e0a800; border-radius:8px; background:#fff6cc; }
   .roomBox #roomName { width:190px; padding:7px 10px; font-size:17px; border:2px solid #7d9be0; border-radius:8px; background:#fff; }
   .roomBox input:focus { outline:3px solid #ffd24d; border-color:#2456c8; }
-  .menuBox { flex:1; min-width:0; display:flex; flex-wrap:wrap; gap:6px 8px; align-items:center; justify-content:flex-end; }
-  .menuBox .brk { flex-basis:100%; height:0; }
-  @media (max-width:1250px) { header { flex-wrap:wrap; } .menuBox { flex-basis:100%; justify-content:flex-start; } .menuBox .brk { display:none; } }
+  .menuBox { flex:1; min-width:0; display:grid; grid-template-columns:repeat(6, 150px); gap:6px 8px; justify-content:end; }
+  .menuBox button { width:100%; height:38px; padding:0 4px; font-size:15px; font-weight:700; text-align:center; white-space:nowrap; overflow:hidden; }
+  .menuBox .helpBtn { padding:0 4px; font-size:15px; }
+  @media (max-width:1700px) { .menuBox { grid-template-columns:repeat(6, 128px); } .menuBox button, .menuBox .helpBtn { font-size:14px; } }
+  @media (max-width:1560px) { header { flex-wrap:wrap; } .menuBox { flex-basis:100%; grid-template-columns:repeat(6, minmax(0, 1fr)); } }
+  @media (max-width:760px) { .menuBox { grid-template-columns:repeat(3, minmax(0, 1fr)); } }
   @media (max-width:700px) { .roomBox { flex-wrap:wrap; width:100%; } }
   .wrap { display:flex; gap:12px; padding:12px; align-items:flex-start; }
   .left { flex:1; min-width:0; }
@@ -185,20 +188,19 @@
   <label>세로 <input type="number" id="rd" step="10" min="1000"> mm</label>
   </div>
   <div class="menuBox">
-  <button id="photoBtn" class="main">📷 메모 사진으로 배치</button>
+  <button id="photoBtn" class="main">사진으로 배치</button>
   <input type="file" id="photoFile" accept="image/*" hidden>
-  <button id="autoBtn" title="책상은 앉는 쪽, 수납장은 문·서랍 쪽, 의자는 책상 쪽을 보도록 전체 방향을 알아서 맞춥니다. 마음에 안 들면 되돌리기">🧭 방향 자동 맞춤</button>
-  <button id="dimBtn" title="평면도의 가구마다 가로·깊이 치수(mm)를 넣거나 뺍니다. 인쇄에도 그대로 나옵니다">📏 치수 빼기</button>
-  <button id="layBtn" class="main" title="들어갈 가구를 먼저 모두 넣은 뒤 누르면, 그 가구로 만든 배치 샘플 여러 개를 보여 줍니다">✨ 자동 배치</button>
-  <button id="helpBtn" class="helpBtn">📖 사용 방법</button>
-  <button id="scBtn" title="다음에 쉽게 들어올 수 있게 바탕화면 아이콘·즐겨찾기를 만드는 방법">⭐ 바로가기 만들기</button>
-  <span class="brk"></span>
-  <button id="undo" title="Ctrl+Z">↶ 되돌리기</button>
+  <button id="autoBtn" title="책상은 앉는 쪽, 수납장은 문·서랍 쪽, 의자는 책상 쪽을 보도록 전체 방향을 알아서 맞춥니다. 마음에 안 들면 되돌리기">방향 자동 맞춤</button>
+  <button id="dimBtn" title="평면도의 가구마다 가로·깊이 치수(mm)를 넣거나 뺍니다. 인쇄에도 그대로 나옵니다">치수 빼기</button>
+  <button id="layBtn" class="main" title="들어갈 가구를 먼저 모두 넣은 뒤 누르면, 그 가구로 만든 배치 샘플 여러 개를 보여 줍니다">자동 배치</button>
+  <button id="helpBtn" class="helpBtn">사용 방법</button>
+  <button id="scBtn" title="다음에 쉽게 들어올 수 있게 바탕화면 아이콘·즐겨찾기를 만드는 방법">바로가기 만들기</button>
+  <button id="undo" title="Ctrl+Z">되돌리기</button>
   <button id="newRoom" class="warn">새 방</button>
-  <button id="save" title="나중에 이 화면에서 다시 열어 고칠 수 있는 작업 파일(.json)입니다. PDF가 아닙니다. PDF는 인쇄하기 → PDF로 저장">💾 작업 저장</button>
-  <button id="load" title="작업 저장으로 만든 .json 파일을 열어 이어서 고칩니다">📂 작업 열기</button>
+  <button id="save" title="나중에 이 화면에서 다시 열어 고칠 수 있는 작업 파일(.json)입니다. PDF가 아닙니다. PDF는 인쇄하기 → PDF로 저장">작업 저장</button>
+  <button id="load" title="작업 저장으로 만든 .json 파일을 열어 이어서 고칩니다">작업 열기</button>
   <input type="file" id="file" accept=".json,application/json" hidden>
-  <button id="print" class="main" title="A4 인쇄, 또는 인쇄 창에서 PDF로 저장">🖨 인쇄·PDF</button>
+  <button id="print" class="main" title="A4 인쇄, 또는 인쇄 창에서 PDF로 저장">인쇄·PDF</button>
   </div>
 </header>
 
@@ -241,7 +243,7 @@
 </div>
 <div id="imp"><div class="box">
   <div class="top">
-    <b>메모 사진으로 배치</b>
+    <b>사진으로 배치</b>
     <span class="mode"><button id="mBox" class="on">□ 가구 칸 그리기</button> <button id="mRoom">▭ 방 테두리 그리기</button></span>
     <label class="hint">방 가로 <input type="number" id="iW" step="10"> 세로 <input type="number" id="iD" step="10"> mm</label>
     <label class="hint"><input type="checkbox" id="iClear" checked> 지금 배치 지우고 새로</label>
@@ -271,7 +273,7 @@
     <li>가구를 누르면 그 가구 바로 위에 두 줄 창이 뜹니다. 윗줄은 <b>회전 · 복제 · 삭제 · 같은 종류 다른 모델로 바꾸기</b>, 아랫줄은 <b>가로·깊이·높이 치수 고치기</b>입니다(숫자를 바꾸고 Enter. 제품은 "원래 크기"로 되돌림). "같은 모델 모두"에 체크하면 한 번에 바뀝니다.</li>
     <li>단축키: <kbd>R</kbd> 회전, <kbd>D</kbd> 복제, <kbd>Delete</kbd> 삭제, 화살표 10mm 이동(<kbd>Shift</kbd>와 함께 100mm), <kbd>Ctrl</kbd>+<kbd>Z</kbd> 되돌리기.</li>
     <li><b>방향은 알아서 맞춰집니다.</b> 가구를 놓거나 옮기면 수납장은 벽을 등지고 문·서랍이 방 쪽으로, 책상은 벽에 붙이면 앉는 쪽이 방 쪽으로(벽과 사이를 띄우면 그 사이에 앉게), 의자는 가까운 책상·탁자를 보게 돌아갑니다. 직접 <kbd>R</kbd>로 돌린 가구는 그대로 둡니다. 위쪽 <b>🧭 방향 자동 맞춤</b>을 누르면 전체를 한 번에 다시 맞춥니다.</li>
-    <li><b>📏 치수 넣기 / 빼기</b>: 평면도의 가구마다 가로·깊이 치수(mm, 파란 숫자)와 벽에서 가구까지, 가구에서 가구까지(책상과 책상 사이 등)의 거리(초록 숫자)가 기본으로 보입니다. 위쪽 <b>📏 치수 빼기</b>를 누르면 숨겨지고, 다시 누르면 나옵니다. 보이는 채로 인쇄하면 인쇄에도 나옵니다.</li>
+    <li><b>📏 치수 넣기 / 빼기</b>: 평면도의 가구마다 가로·깊이 치수(mm, 파란 숫자)와 벽에서 가구까지, 가구에서 가구까지(책상과 책상 사이 등)의 거리(초록 숫자)가 기본으로 보입니다. 위쪽 <b>치수 빼기</b>를 누르면 숨겨지고, 다시 누르면 나옵니다. 보이는 채로 인쇄하면 인쇄에도 나옵니다.</li>
     <li><b>✨ 자동 배치</b>: 방 크기와 문·창문을 먼저 잡고, 들어갈 가구를 오른쪽 목록에서 모두 눌러 넣은 뒤(자리는 아무 데나) 누르면 배치 샘플이 여러 개 나옵니다. 마음에 드는 것을 누르면 그대로 놓이고, 끌어서 다듬으면 됩니다. 싫으면 <b>↶ 되돌리기</b>.</li>
     <li><b style="color:#0b7a3e">초록 숫자</b>는 선택한 가구와 벽·가구 사이 거리(통로 폭)입니다.</li>
     <li>마우스 휠로 확대·축소, 빈 곳을 끌면 화면 이동, 빈 곳을 두 번 누르면 원래 크기로 돌아옵니다.</li>
@@ -279,7 +281,7 @@
   <h4>4. 메모 사진으로 한 번에 배치</h4>
   <ul>
     <li>종이에 방 벽(큰 사각형)과 가구마다 사각형을 그리고, 사각형 안에 <b>식별번호 8자리</b>를 적어 사진을 찍으세요.</li>
-    <li><b>📷 메모 사진으로 배치</b>를 눌러 사진을 고르면 사각형과 번호를 자동으로 읽습니다(무료, 처음 한 번은 1분쯤).</li>
+    <li><b>📷 사진으로 배치</b>를 눌러 사진을 고르면 사각형과 번호를 자동으로 읽습니다(무료, 처음 한 번은 1분쯤).</li>
     <li>오른쪽 목록에서 번호를 확인하세요. <b style="color:#e67e22">주황색</b>은 확인이 필요한 번호입니다. 틀리면 칸을 눌러 고치고 <b>이대로 배치하기</b>.</li>
     <li>사진 위를 끌어서 사각형을 직접 그리거나 옮길 수도 있습니다.</li>
   </ul>
@@ -1804,7 +1806,7 @@ var IMGS = {"26313972":"/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAkGBwgHBgkIBwgKCgkLDRYP
       return dist <= 3 ? best : read;
     }
   }
-  // ---------- 메모 사진으로 배치 ----------
+  // ---------- 사진으로 배치 ----------
   // 사진 위 사각형(가구 칸)마다 식별번호를 붙이고, 방 테두리 기준 위치·크기 비율대로 제품을 놓는다.
   // window.KW_RECOGNIZE(dataURL) 가 있으면 [{id, x0,y0,x1,y1(0~1 비율)}], room:{x0,y0,x1,y1} 를 받아 자동으로 채운다.
   var IDS = Object.keys(P);
@@ -1942,7 +1944,7 @@ var IMGS = {"26313972":"/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAkGBwgHBgkIBwgKCgkLDRYP
 
   document.getElementById('layBtn').onclick = showAutoLayouts;
   var dimBtn = document.getElementById('dimBtn');
-  function dimLabel() { dimBtn.textContent = DIMON ? '📏 치수 빼기' : '📏 치수 넣기'; }
+  function dimLabel() { dimBtn.textContent = DIMON ? '치수 빼기' : '치수 넣기'; }
   dimBtn.onclick = function () { DIMON = !DIMON; try { localStorage.setItem('kwchair_layout_dim', DIMON ? '1' : '0'); } catch (e) {} dimLabel(); draw(); toast(DIMON ? '가구 치수를 넣었습니다 (인쇄에도 나옵니다)' : '가구 치수를 뺐습니다'); };
   dimLabel();
   document.getElementById('autoBtn').onclick = function () { commit(); var n = autoAll(false, true); if (!n) hist.pop(); draw(); toast(n ? n + '개의 방향을 맞췄습니다. 마음에 안 들면 되돌리기' : '이미 방향이 맞습니다'); };
