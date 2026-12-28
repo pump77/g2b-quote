@@ -260,6 +260,7 @@
     <li>맨 위 <b>방 이름</b>, <b>가로·세로(mm)</b>를 적으세요. 처음 화면의 "특별 보좌관실"은 예시입니다.</li>
     <li>빈 방에서 시작하려면 <b>새 방</b>을 누르세요. 놓여 있던 가구가 모두 지워집니다(실수로 눌렀으면 <b>↶ 되돌리기</b>).</li>
     <li>오른쪽 위 <b>+ 출입문 · + 창문 · + 기둥 · + 파티션 · + 직접 입력</b>으로 방 구조와 제작 가구를 넣습니다. 선택하면 가로·깊이·높이를 고칠 수 있어요.</li>
+    <li><b>+ 파티션</b>은 책상이 놓여 있으면 한 번만 눌러도 서로 눈이 마주치는 자리에 알아서 놓입니다. 앉아서 바라보는 쪽에 다른 자리가 있으면 책상 길이만큼, 바로 옆에 다른 자리가 있으면 책상 깊이만큼 놓습니다. 책상 하나를 선택하고 누르면 그 책상에만 놓습니다. 더 가릴 곳이 없으면 낱개 파티션(1200)이 들어갑니다.</li>
   </ul>
   <h4>2. 가구 넣기</h4>
   <ul>
@@ -939,8 +940,70 @@ var IMGS = {"26313972":"/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAkGBwgHBgkIBwgKCgkLDRYP
     if (at) place(o, at.x, at.y); else { var s = freeSpot(p.w, p.d); o.x = s[0]; o.y = s[1]; }
     S.o.push(o); autoFace(o); sel = o.u; draw();
   }
+  // 파티션은 서로 눈이 마주치지 않게 하려는 것 → 앉은 사람이 바라보는 쪽(책상 뒤)에 다른 자리가 있을 때 책상 길이만큼,
+  // 바로 옆에 다른 자리가 있을 때 책상 깊이만큼 놓는다. 옆에 붙은 보조책상까지 한 길이로 친다.
+  // only = 그 책상만(뒤쪽은 무조건 놓음). 이미 파티션이 있는 곳·벽 쪽은 건너뜀. 놓은 개수를 돌려줌
+  function deskParts(only) {
+    var T = 60, made = 0, last = null;
+    function isAux(q) { return q.k === 'p' && P[q.id] && /보조책상/.test(P[q.id].cat); }
+    function seat(q) { if (q.k !== 'p' || !P[q.id]) return false; var fk = faceKind(q); return fk === 'desk' || fk === 'table' || fk === 'chair'; }
+    function add(q0, hor) {
+      if (q0.l < 100 || q0.t < 100 || q0.r > S.W - 100 || q0.b > S.D - 100) return;               // 벽 쪽
+      var has = S.o.some(function (q) { if (q.k !== 'box' || !/파티션/.test(q.name || '')) return false; var b = rect(q); return b.l < q0.r + 30 && b.r > q0.l - 30 && b.t < q0.b + 30 && b.b > q0.t - 30 && (fw(q) > fh(q)) === hor; });
+      if (has) return;
+      last = { u:uidN++, k:'box', name:'파티션', r:hor ? 0 : 90, x:(q0.l + q0.r) / 2, y:(q0.t + q0.b) / 2, w:Math.round(hor ? q0.r - q0.l : q0.b - q0.t), d:T, h:1560 };
+      S.o.push(last); made++;
+    }
+    S.o.filter(function (q) { return q.k === 'p' && P[q.id] && faceKind(q) === 'desk' && !isAux(q) && (!only || q === only); }).forEach(function (dk) {
+      var R = rect(dk), hor = !(dk.r % 180), mem = [dk];
+      var sg = hor ? (dk.r === 0 ? -1 : 1) : (dk.r === 90 ? 1 : -1);      // 뒤쪽(바라보는 쪽) 방향: hor면 y, 아니면 x
+      S.o.forEach(function (q) {
+        if (!isAux(q)) return; var b = rect(q);
+        var gx = Math.max(0, b.l - R.r, R.l - b.r), gy = Math.max(0, b.t - R.b, R.t - b.b);
+        if (hor && gy === 0 && gx < 60) { R.l = Math.min(R.l, b.l); R.r = Math.max(R.r, b.r); mem.push(q); }
+        if (!hor && gx === 0 && gy < 60) { R.t = Math.min(R.t, b.t); R.b = Math.max(R.b, b.b); mem.push(q); }
+      });
+      // 뒤집어서 "가로로 놓인 책상" 기준으로 계산: a0~a1 = 책상 길이 방향, c0~c1 = 깊이 방향
+      function ax(b) { return hor ? { a0:b.l, a1:b.r, c0:b.t, c1:b.b } : { a0:b.t, a1:b.b, c0:b.l, c1:b.r }; }
+      var M = ax(R), others = S.o.filter(function (q) { return seat(q) && mem.indexOf(q) < 0; }).map(function (q) { return ax(rect(q)); });
+      function mk(a0, a1, c0, c1, h2) { add(hor ? { l:a0, r:a1, t:c0, b:c1 } : { l:c0, r:c1, t:a0, b:a1 }, hor ? h2 : !h2); }
+      // 1) 바라보는 쪽에 다른 자리가 있으면 책상 길이만큼
+      var dmin = null;
+      others.forEach(function (b) {
+        if (Math.min(b.a1, M.a1) - Math.max(b.a0, M.a0) < 100) return;
+        var d = sg < 0 ? M.c0 - b.c1 : b.c0 - M.c1;
+        if (d > -50 && d < 4500 && (dmin === null || d < dmin)) dmin = d;
+      });
+      if (dmin !== null || only) {
+        var off = dmin !== null && dmin < T ? Math.max(0, dmin) / 2 : T / 2, e = sg < 0 ? M.c0 - off : M.c1 + off;
+        mk(M.a0, M.a1, e - T / 2, e + T / 2, true);
+      }
+      // 2) 바로 옆(1.5m 안)에 다른 자리가 있으면 그쪽에 책상 깊이만큼
+      [-1, 1].forEach(function (s) {
+        var g = null;
+        others.forEach(function (b) {
+          if (Math.min(b.c1, M.c1) - Math.max(b.c0, M.c0) < 100) return;
+          var d = s < 0 ? M.a0 - b.a1 : b.a0 - M.a1;
+          if (d > -50 && d < 1500 && (g === null || d < g)) g = d;
+        });
+        if (g === null) return;
+        var off = g < T ? Math.max(0, g) / 2 : T / 2, e = s < 0 ? M.a0 - off : M.a1 + off;
+        mk(e - T / 2, e + T / 2, M.c0, M.c1, false);
+      });
+    });
+    if (last) sel = last.u;
+    return made;
+  }
   function addPart(kind, at) {
     commit();
+    if (kind === 'part' && !at) {
+      var cur = S.o.filter(function (q) { return q.u === sel; })[0];
+      var one = cur && cur.k === 'p' && P[cur.id] && faceKind(cur) === 'desk' && !/보조책상/.test(P[cur.id].cat) ? cur : null;
+      var hasDesk = S.o.some(function (q) { return q.k === 'p' && P[q.id] && faceKind(q) === 'desk'; });
+      var n = hasDesk ? deskParts(one) : 0;
+      if (n) { draw(); toast('서로 마주치는 자리에 파티션 ' + n + '개를 책상 크기에 맞춰 놓았습니다. 마음에 안 들면 되돌리기'); return; }
+      if (hasDesk) toast('더 가릴 자리가 없어 낱개 파티션(1200)을 넣었습니다. 끌어서 놓으세요');
+    }
     var o = { u:uidN++, k:kind, r:0, x:0, y:0 };
     if (kind === 'door') { o.w = 900; o.d = 900; o.h = 2050; o.x = 1000; o.y = S.D - 450; }
     if (kind === 'win') { o.w = 1800; o.d = 100; o.h = 1200; o.x = S.W / 2; o.y = -50; }
