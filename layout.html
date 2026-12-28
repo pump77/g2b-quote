@@ -172,6 +172,7 @@
   <button id="photoBtn" class="main">📷 메모 사진으로 배치</button>
   <input type="file" id="photoFile" accept="image/*" hidden>
   <button id="autoBtn" title="책상은 앉는 쪽, 수납장은 문·서랍 쪽, 의자는 책상 쪽을 보도록 전체 방향을 알아서 맞춥니다. 마음에 안 들면 되돌리기">🧭 방향 자동 맞춤</button>
+  <button id="dimBtn" title="평면도의 가구마다 가로·깊이 치수(mm)를 넣거나 뺍니다. 인쇄에도 그대로 나옵니다">📏 치수 빼기</button>
   <button id="layBtn" class="main" title="들어갈 가구를 먼저 모두 넣은 뒤 누르면, 그 가구로 만든 배치 샘플 여러 개를 보여 줍니다">✨ 자동 배치</button>
   <button id="helpBtn" class="helpBtn">📖 사용 방법</button>
   <button id="undo" title="Ctrl+Z">↶ 되돌리기</button>
@@ -251,6 +252,7 @@
     <li>가구를 누르면 그 가구 바로 위에 두 줄 창이 뜹니다. 윗줄은 <b>회전 · 복제 · 삭제 · 같은 종류 다른 모델로 바꾸기</b>, 아랫줄은 <b>가로·깊이·높이 치수 고치기</b>입니다(숫자를 바꾸고 Enter. 제품은 "원래 크기"로 되돌림). "같은 모델 모두"에 체크하면 한 번에 바뀝니다.</li>
     <li>단축키: <kbd>R</kbd> 회전, <kbd>D</kbd> 복제, <kbd>Delete</kbd> 삭제, 화살표 10mm 이동(<kbd>Shift</kbd>와 함께 100mm), <kbd>Ctrl</kbd>+<kbd>Z</kbd> 되돌리기.</li>
     <li><b>방향은 알아서 맞춰집니다.</b> 가구를 놓거나 옮기면 수납장은 벽을 등지고 문·서랍이 방 쪽으로, 책상은 벽에 붙이면 앉는 쪽이 방 쪽으로(벽과 사이를 띄우면 그 사이에 앉게), 의자는 가까운 책상·탁자를 보게 돌아갑니다. 직접 <kbd>R</kbd>로 돌린 가구는 그대로 둡니다. 위쪽 <b>🧭 방향 자동 맞춤</b>을 누르면 전체를 한 번에 다시 맞춥니다.</li>
+    <li><b>📏 치수 넣기 / 빼기</b>: 평면도의 가구마다 가로·깊이 치수(mm, 파란 숫자)와 벽에서 가구까지, 가구에서 가구까지(책상과 책상 사이 등)의 거리(초록 숫자)가 기본으로 보입니다. 위쪽 <b>📏 치수 빼기</b>를 누르면 숨겨지고, 다시 누르면 나옵니다. 보이는 채로 인쇄하면 인쇄에도 나옵니다.</li>
     <li><b>✨ 자동 배치</b>: 방 크기와 문·창문을 먼저 잡고, 들어갈 가구를 오른쪽 목록에서 모두 눌러 넣은 뒤(자리는 아무 데나) 누르면 배치 샘플이 여러 개 나옵니다. 마음에 드는 것을 누르면 그대로 놓이고, 끌어서 다듬으면 됩니다. 싫으면 <b>↶ 되돌리기</b>.</li>
     <li><b style="color:#0b7a3e">초록 숫자</b>는 선택한 가구와 벽·가구 사이 거리(통로 폭)입니다.</li>
     <li>마우스 휠로 확대·축소, 빈 곳을 끌면 화면 이동, 빈 곳을 두 번 누르면 원래 크기로 돌아옵니다.</li>
@@ -454,6 +456,7 @@ var IMGS = {"26313972":"/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAkGBwgHBgkIBwgKCgkLDRYP
     return res;
   }
 
+  var DIMON = true; try { DIMON = localStorage.getItem('kwchair_layout_dim') !== '0'; } catch (e) {}   // 치수는 처음부터 보임, 빼기 버튼으로 숨김
   function draw() {
     svg.setAttribute('viewBox', [VB.x, VB.y, VB.w, VB.h].join(' '));
     svg.innerHTML = '';
@@ -477,6 +480,84 @@ var IMGS = {"26313972":"/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAkGBwgHBgkIBwgKCgkLDRYP
     FRONT = document.createElementNS(NS, 'g'); FRONT.setAttribute('pointer-events', 'none');
     order.forEach(function (o) { var g = el('g', { class:'obj', 'data-u':o.u }, svg); drawObj(o, g, km); });
     svg.appendChild(FRONT); FRONT = null;
+    if (DIMON) {   // 가구마다 가로·깊이 치수 (버튼으로 넣기/빼기)
+      var dg = el('g', { 'pointer-events':'none', 'font-weight':700, fill:'#1d3f8f', stroke:'#fff', 'paint-order':'stroke', 'text-anchor':'middle' }, svg), df = Math.max(90, fs * 0.62);
+      // 벽과 가구 사이 거리: 가구와 벽 사이에 다른 가구가 없을 때만 (낱개 의자는 없는 셈 침)
+      function isCh(q) { return q.k === 'p' && kindOf(P[q.id].cat) === 'chair' && q.w < 900; }
+      var wobs = S.o.filter(function (q) { return q.k !== 'door' && q.k !== 'win' && !isCh(q); }), wf = df * 0.8, wg = el('g', { 'pointer-events':'none' }, svg), wseen = [];
+      // 가구에 붙은 파티션은 그 가구의 일부로 쳐서(가구 테두리를 넓혀) 파티션 바깥면부터 잰다 → 책상과 책상 사이가 실제 통로 폭으로 나옴
+      function thinO(q) { var b = rect(q); return Math.min(b.r - b.l, b.b - b.t) < 250; }
+      var XR = {}, absorbed = {};
+      wobs.forEach(function (o) {
+        if (isRoomPart(o) || thinO(o)) return; var a = rect(o), e = { l:a.l, r:a.r, t:a.t, b:a.b };
+        wobs.forEach(function (q) {
+          if (q === o || isRoomPart(q) || !thinO(q)) return;
+          var b = rect(q), hq = (b.r - b.l) >= (b.b - b.t), ovl = hq ? Math.min(a.r, b.r) - Math.max(a.l, b.l) : Math.min(a.b, b.b) - Math.max(a.t, b.t), ln = hq ? b.r - b.l : b.b - b.t;
+          var touch = hq ? (Math.abs(b.b - a.t) < 80 || Math.abs(b.t - a.b) < 80) : (Math.abs(b.r - a.l) < 80 || Math.abs(b.l - a.r) < 80);
+          if (!touch || ovl < ln * 0.5) return;
+          if (hq) { e.t = Math.min(e.t, b.t); e.b = Math.max(e.b, b.b); } else { e.l = Math.min(e.l, b.l); e.r = Math.max(e.r, b.r); }
+          absorbed[q.u] = 1;
+        });
+        XR[o.u] = e;
+      });
+      function rx(q) { return XR[q.u] || rect(q); }
+      wobs = wobs.filter(function (q) { return !absorbed[q.u]; });
+      wobs.forEach(function (o) {
+        if (isRoomPart(o) || o.u === sel) return;
+        var a = rx(o), blk = { L:0, R:0, T:0, B:0 }, inside = false;
+        wobs.forEach(function (q) {
+          if (q === o) return; var b = rx(q);
+          if (b.l <= a.l + 1 && b.r >= a.r - 1 && b.t <= a.t + 1 && b.b >= a.b - 1 && (b.r - b.l) * (b.b - b.t) > (a.r - a.l) * (a.b - a.t)) inside = true;   // 책상 안에 든 서랍 등
+          var oy = Math.min(a.b, b.b) - Math.max(a.t, b.t) > 1, ox = Math.min(a.r, b.r) - Math.max(a.l, b.l) > 1;
+          if (oy && b.l < a.l - 1) blk.L = 1; if (oy && b.r > a.r + 1) blk.R = 1;
+          if (ox && b.t < a.t - 1) blk.T = 1; if (ox && b.b > a.b + 1) blk.B = 1;
+        });
+        if (inside || thinO(o)) return;   // 파티션처럼 얇은 것은 재는 기준에서 뺌(막는 물건으로는 셈)
+        var segs = [];
+        // 방을 가로질러 길게 뻗는 선은 배치에 도움이 안 되므로 뺌: 벽까지는 2m(또는 방의 35%) 이내, 가구끼리는 3m 이내만
+        var capX = Math.min(2000, W * 0.35), capY = Math.min(2000, D * 0.35), capF = 3000;
+        if (!blk.L && a.l > 5 && a.l <= capX) segs.push([0, o.y, a.l, o.y]); if (!blk.R && W - a.r > 5 && W - a.r <= capX) segs.push([a.r, o.y, W, o.y]);
+        if (!blk.T && a.t > 5 && a.t <= capY) segs.push([o.x, 0, o.x, a.t]); if (!blk.B && D - a.b > 5 && D - a.b <= capY) segs.push([o.x, a.b, o.x, D]);
+        // 가구와 가구 사이(책상과 책상 사이 등): 오른쪽·아래쪽으로 가장 가까운 가구까지만 재서 같은 틈을 두 번 그리지 않음
+        var nr = null, nb = null;
+        wobs.forEach(function (q) {
+          if (q === o) return; var b = rx(q);
+          if (Math.min(a.b, b.b) - Math.max(a.t, b.t) > 1 && b.l >= a.r - 1 && (!nr || b.l < nr.l)) nr = b;
+          if (Math.min(a.r, b.r) - Math.max(a.l, b.l) > 1 && b.t >= a.b - 1 && (!nb || b.t < nb.t)) nb = b;
+        });
+        if (nr && nr.l - a.r > capF) nr = null; if (nb && nb.t - a.b > capF) nb = null;
+        // 같은 벽에 붙어 선 가구끼리 멀리 떨어진 간격은 뺌
+        if (nr && nr.l - a.r > 1500 && ((a.t < 50 && nr.t < 50) || (D - a.b < 50 && D - nr.b < 50))) nr = null;
+        if (nb && nb.t - a.b > 1500 && ((a.l < 50 && nb.l < 50) || (W - a.r < 50 && W - nb.r < 50))) nb = null;
+        if (nr && nr.l - a.r > 5) { var my2 = (Math.max(a.t, nr.t) + Math.min(a.b, nr.b)) / 2; segs.push([a.r, my2, nr.l, my2]); }
+        if (nb && nb.t - a.b > 5) { var mx2 = (Math.max(a.l, nb.l) + Math.min(a.r, nb.r)) / 2; segs.push([mx2, a.b, mx2, nb.t]); }
+        segs.forEach(function (s) {
+          var hz = s[1] === s[3], len = Math.abs(s[2] - s[0]) + Math.abs(s[3] - s[1]);
+          var c0 = Math.round(hz ? s[0] : s[1]), c1 = Math.round(hz ? s[2] : s[3]), pp = hz ? s[1] : s[0];   // 같은 틈을 여러 번 그리지 않음
+          if (wseen.some(function (z) { return z[0] === hz && Math.abs(z[1] - c0) < 30 && Math.abs(z[2] - c1) < 30 && Math.abs(z[3] - pp) < 2600; })) return;
+          wseen.push([hz, c0, c1, pp]);
+          el('line', { x1:s[0], y1:s[1], x2:s[2], y2:s[3], stroke:'#0b7a3e', 'stroke-width':10, 'stroke-dasharray':'30 22' }, wg);
+          el('path', { d:hz ? 'M' + s[0] + ',' + (s[1] - 45) + ' v90 M' + s[2] + ',' + (s[1] - 45) + ' v90' : 'M' + (s[0] - 45) + ',' + s[1] + ' h90 M' + (s[0] - 45) + ',' + s[3] + ' h90', stroke:'#0b7a3e', 'stroke-width':10, fill:'none' }, wg);
+          var tw = el('text', hz ? { x:(s[0] + s[2]) / 2, y:s[1] - wf * 0.3, 'text-anchor':'middle' } : { x:s[0] + wf * 0.3, y:(s[1] + s[3]) / 2 + wf * 0.35, 'text-anchor':'start' }, wg);
+          tw.setAttribute('font-size', wf); tw.setAttribute('font-weight', 700); tw.setAttribute('fill', '#0b7a3e'); tw.setAttribute('stroke', '#fff'); tw.setAttribute('stroke-width', wf * 0.3); tw.setAttribute('paint-order', 'stroke');
+          tw.textContent = fmt(len);
+        });
+      });
+      S.o.forEach(function (o) {
+        if (isRoomPart(o)) return;
+        if (o.k === 'p' && kindOf(P[o.id].cat) === 'chair' && o.w < 900) return;   // 낱개 의자는 복잡해서 뺌
+        var a = rect(o), w2 = fw(o), h2 = fh(o), f2 = Math.min(df, w2 * 0.26, h2 * 0.34);
+        if (Math.min(w2, h2) < 250) {   // 파티션처럼 얇은 것은 긴 쪽 치수만 바깥에 (가구에 붙어 있으면 가구 치수와 겹치므로 뺌)
+          if (S.o.some(function (q) { if (q === o || isRoomPart(q) || isCh(q)) return false; var b = rect(q); return Math.min(b.r - b.l, b.b - b.t) >= 250 && Math.min(a.r, b.r) - Math.max(a.l, b.l) > -30 && Math.min(a.b, b.b) - Math.max(a.t, b.t) > -30; })) return;
+          var f3 = df * 0.8, tl = el('text', w2 >= h2 ? { x:o.x, y:a.t - f3 * 0.35, 'font-size':f3, 'stroke-width':f3 * 0.28 } : { transform:'translate(' + (a.l - f3 * 0.35) + ',' + o.y + ') rotate(-90)', 'font-size':f3, 'stroke-width':f3 * 0.28 }, dg);
+          tl.textContent = fmt(Math.max(w2, h2)); return;
+        }
+        if (f2 < 38) return;
+        var r = ((o.r % 360) + 360) % 360, top = r !== 180, left = r !== 90;   // 앞 표시(주황)와 겹치지 않는 변에
+        var t1 = el('text', { x:o.x, y:top ? a.t + f2 * 1.1 : a.b - f2 * 0.4, 'font-size':f2, 'stroke-width':f2 * 0.28 }, dg); t1.textContent = fmt(w2);
+        var t2 = el('text', { transform:'translate(' + (left ? a.l + f2 * 1.1 : a.r - f2 * 0.4) + ',' + o.y + ') rotate(-90)', 'font-size':f2, 'stroke-width':f2 * 0.28 }, dg); t2.textContent = fmt(h2);
+      });
+    }
     var so = S.o.find(function (o) { return o.u === sel; });
     if (so && !isRoomPart(so)) {
       var gg = el('g', {}, svg), gf = Math.max(90, fs * 0.62);
@@ -1838,6 +1919,10 @@ var IMGS = {"26313972":"/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAkGBwgHBgkIBwgKCgkLDRYP
   };
 
   document.getElementById('layBtn').onclick = showAutoLayouts;
+  var dimBtn = document.getElementById('dimBtn');
+  function dimLabel() { dimBtn.textContent = DIMON ? '📏 치수 빼기' : '📏 치수 넣기'; }
+  dimBtn.onclick = function () { DIMON = !DIMON; try { localStorage.setItem('kwchair_layout_dim', DIMON ? '1' : '0'); } catch (e) {} dimLabel(); draw(); toast(DIMON ? '가구 치수를 넣었습니다 (인쇄에도 나옵니다)' : '가구 치수를 뺐습니다'); };
+  dimLabel();
   document.getElementById('autoBtn').onclick = function () { commit(); var n = autoAll(false, true); if (!n) hist.pop(); draw(); toast(n ? n + '개의 방향을 맞췄습니다. 마음에 안 들면 되돌리기' : '이미 방향이 맞습니다'); };
 
   renderList(); draw();
