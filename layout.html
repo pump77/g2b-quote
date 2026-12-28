@@ -787,11 +787,11 @@ var IMGS = {"26313972":"/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAkGBwgHBgkIBwgKCgkLDRYP
     var list = autoLayouts();
     if (!list.length) { toast('먼저 오른쪽 목록에서 들어갈 가구를 눌러 넣어 주세요'); return; }
     var ov = document.createElement('div');
-    ov.style.cssText = 'position:fixed;left:0;top:0;right:0;bottom:0;z-index:500;background:rgba(15,25,40,.55);display:flex;align-items:center;justify-content:center;padding:18px';
+    ov.style.cssText = 'position:fixed;left:0;top:0;right:0;bottom:0;z-index:500;background:rgba(15,25,40,.35);display:flex;align-items:center;justify-content:center;padding:18px';
     var bx = document.createElement('div');
     bx.style.cssText = 'background:#fff;border-radius:14px;padding:18px 20px;width:min(1180px,100%);max-height:94vh;overflow:auto;box-shadow:0 20px 60px rgba(0,0,0,.35)';
     bx.innerHTML = '<div style="display:flex;align-items:center;gap:12px;margin-bottom:4px"><b style="font-size:20px">✨ 자동 배치 — 마음에 드는 배치를 누르세요</b><span style="flex:1"></span><button id="alClose">닫기 ✕</button></div>'
-      + '<div style="color:#52606d;margin-bottom:12px">지금 담아 둔 가구로 만든 배치입니다. 고른 뒤 끌어서 다듬을 수 있고, 마음에 안 들면 ↶ 되돌리기를 누르세요. 주황 선 = 앉는 쪽·문 여는 쪽.</div>';
+      + '<div style="color:#52606d;margin-bottom:12px">지금 담아 둔 가구로 만든 배치입니다. 고른 뒤 끌어서 다듬을 수 있고, 마음에 안 들면 ↶ 되돌리기를 누르세요. 주황 선 = 앉는 쪽·문 여는 쪽. <b>맨 윗줄을 마우스로 잡고 끌면 이 창이 움직입니다.</b></div>';
     var grid = document.createElement('div'); grid.style.cssText = 'display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px';
     function close() { ov.remove(); }
     list.forEach(function (L) {
@@ -812,6 +812,18 @@ var IMGS = {"26313972":"/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAkGBwgHBgkIBwgKCgkLDRYP
     bx.appendChild(grid); ov.appendChild(bx); document.body.appendChild(ov);
     ov.onclick = function (ev) { if (ev.target === ov) close(); };
     bx.querySelector('#alClose').onclick = close;
+    // 창 윗부분(제목 줄)을 잡고 끌면 창이 움직인다 — 뒤에 있는 도면을 보면서 고를 수 있게
+    var hd = bx.firstChild, mv = null, tx = 0, ty = 0;
+    hd.style.cursor = 'move'; hd.style.userSelect = 'none'; hd.style.touchAction = 'none'; hd.title = '여기를 잡고 끌면 창이 움직입니다';
+    hd.addEventListener('pointerdown', function (ev) { if (ev.target.id === 'alClose') return; mv = { x:ev.clientX - tx, y:ev.clientY - ty }; hd.setPointerCapture(ev.pointerId); ev.preventDefault(); });
+    hd.addEventListener('pointermove', function (ev) {
+      if (!mv) return;
+      var lim = bx.getBoundingClientRect(), nx = ev.clientX - mv.x, ny = ev.clientY - mv.y, bl = lim.left - tx, bt = lim.top - ty;   // 제목 줄이 화면 밖으로 나가지 않게
+      nx = Math.min(window.innerWidth - 120 - bl, Math.max(120 - lim.width - bl, nx)); ny = Math.min(window.innerHeight - 50 - bt, Math.max(-bt, ny));
+      tx = nx; ty = ny; bx.style.transform = 'translate(' + tx + 'px,' + ty + 'px)';
+    });
+    function endMv() { mv = null; }
+    hd.addEventListener('pointerup', endMv); hd.addEventListener('pointercancel', endMv);
   }
 
   // ---------- 새 가구 넣기 ----------
