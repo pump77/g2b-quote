@@ -18,7 +18,7 @@
   button.main { background:var(--ink); color:#fff; border-color:var(--ink); }
   button.main:hover { background:#38444f; }
   button.warn { color:var(--red); }
-  header { display:flex; flex-wrap:wrap; gap:8px 8px; align-items:center; padding:10px 14px; background:#fff; border-bottom:1px solid var(--line); position:sticky; top:0; z-index:5; }
+  header { display:flex; flex-wrap:nowrap; gap:8px 14px; align-items:center; padding:10px 14px; background:#fff; border-bottom:1px solid var(--line); position:sticky; top:0; z-index:5; }
   #selCard { display:flex; align-items:center; gap:12px; } #selCard #sel { flex:1; }
   #docInfo { display:none; flex:none; font-size:16px; font-weight:700; color:#1d3f8f; background:#eaf1ff; border:1px solid #b9cdf5; border-radius:12px; padding:6px 14px; max-width:300px; line-height:1.35; }
   #docInfo small { display:block; font-size:13px; font-weight:600; color:#4a5f8f; }
@@ -27,6 +27,16 @@
   header input[type=number] { width:78px; padding:5px 6px; border:1px solid var(--line); border-radius:6px; }
   #roomName { width:180px; padding:5px 8px; border:1px solid var(--line); border-radius:6px; font-weight:700; }
   .grow { flex:1; }
+  .roomBox { flex:none; display:flex; align-items:center; gap:8px 10px; padding:9px 14px; background:#eaf1ff; border:2px solid #2456c8; border-radius:12px; }
+  .roomBox h1 { font-size:19px; margin:0 4px 0 0; color:#1d3f8f; white-space:nowrap; }
+  .roomBox label { color:#1f2933; font-size:16px; font-weight:700; white-space:nowrap; }
+  .roomBox input[type=number] { width:96px; padding:7px 8px; font-size:18px; font-weight:700; border:2px solid #e0a800; border-radius:8px; background:#fff6cc; }
+  .roomBox #roomName { width:190px; padding:7px 10px; font-size:17px; border:2px solid #7d9be0; border-radius:8px; background:#fff; }
+  .roomBox input:focus { outline:3px solid #ffd24d; border-color:#2456c8; }
+  .menuBox { flex:1; min-width:0; display:flex; flex-wrap:wrap; gap:6px 8px; align-items:center; justify-content:flex-end; }
+  .menuBox .brk { flex-basis:100%; height:0; }
+  @media (max-width:1250px) { header { flex-wrap:wrap; } .menuBox { flex-basis:100%; justify-content:flex-start; } .menuBox .brk { display:none; } }
+  @media (max-width:700px) { .roomBox { flex-wrap:wrap; width:100%; } }
   .wrap { display:flex; gap:12px; padding:12px; align-items:flex-start; }
   .left { flex:1; min-width:0; }
   .card { background:#fff; border:1px solid var(--line); border-radius:10px; padding:12px; margin-bottom:12px; }
@@ -168,11 +178,13 @@
 </head>
 <body>
 <header>
+  <div class="roomBox">
   <h1>3D 배치도</h1>
   <input id="roomName" title="방 이름">
   <label>방 가로 <input type="number" id="rw" step="10" min="1000"> mm</label>
   <label>세로 <input type="number" id="rd" step="10" min="1000"> mm</label>
-  <span class="grow"></span>
+  </div>
+  <div class="menuBox">
   <button id="photoBtn" class="main">📷 메모 사진으로 배치</button>
   <input type="file" id="photoFile" accept="image/*" hidden>
   <button id="autoBtn" title="책상은 앉는 쪽, 수납장은 문·서랍 쪽, 의자는 책상 쪽을 보도록 전체 방향을 알아서 맞춥니다. 마음에 안 들면 되돌리기">🧭 방향 자동 맞춤</button>
@@ -180,12 +192,14 @@
   <button id="layBtn" class="main" title="들어갈 가구를 먼저 모두 넣은 뒤 누르면, 그 가구로 만든 배치 샘플 여러 개를 보여 줍니다">✨ 자동 배치</button>
   <button id="helpBtn" class="helpBtn">📖 사용 방법</button>
   <button id="scBtn" title="다음에 쉽게 들어올 수 있게 바탕화면 아이콘·즐겨찾기를 만드는 방법">⭐ 바로가기 만들기</button>
+  <span class="brk"></span>
   <button id="undo" title="Ctrl+Z">↶ 되돌리기</button>
   <button id="newRoom" class="warn">새 방</button>
   <button id="save" title="나중에 이 화면에서 다시 열어 고칠 수 있는 작업 파일(.json)입니다. PDF가 아닙니다. PDF는 인쇄하기 → PDF로 저장">💾 작업 저장</button>
   <button id="load" title="작업 저장으로 만든 .json 파일을 열어 이어서 고칩니다">📂 작업 열기</button>
   <input type="file" id="file" accept=".json,application/json" hidden>
   <button id="print" class="main" title="A4 인쇄, 또는 인쇄 창에서 PDF로 저장">🖨 인쇄·PDF</button>
+  </div>
 </header>
 
 <div class="wrap">
