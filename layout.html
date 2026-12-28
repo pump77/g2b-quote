@@ -325,7 +325,7 @@ var IMGS = {"26313972":"/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAkGBwgHBgkIBwgKCgkLDRYP
     {"k":"win","x":1757.5,"y":-50,"r":0,"w":1865,"d":100,"h":1200},{"k":"win","x":5172.5,"y":-50,"r":0,"w":1865,"d":100,"h":1200},
     {"k":"door","x":1080,"y":6790,"r":0,"w":900,"d":900,"h":2050},
     {"k":"p","id":"25090693","x":1610,"y":2000,"r":180},{"k":"p","id":"25090693","x":5320,"y":2000,"r":180},{"k":"p","id":"25090693","x":4720,"y":5660,"r":0},
-    {"k":"p","id":"25082549","x":2810,"y":2000,"r":0},{"k":"p","id":"25082549","x":4120,"y":2000,"r":0},{"k":"p","id":"25082549","x":5920,"y":5660,"r":0},
+    {"k":"p","id":"25082549","x":2810,"y":2000,"r":180},{"k":"p","id":"25082549","x":4120,"y":2000,"r":180},{"k":"p","id":"25082549","x":5920,"y":5660,"r":0},
     {"k":"p","id":"25086695","x":2260,"y":2270,"r":0},{"k":"p","id":"25086695","x":4670,"y":2270,"r":0},{"k":"p","id":"25086695","x":5370,"y":5390,"r":0},
     {"k":"p","id":"26367279","x":1910,"y":1550,"r":0},{"k":"p","id":"26367279","x":5020,"y":1550,"r":0},{"k":"p","id":"26367279","x":5020,"y":6110,"r":180},
     {"k":"p","id":"25093880","x":2150,"y":4459,"r":0},
@@ -355,7 +355,9 @@ var IMGS = {"26313972":"/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAkGBwgHBgkIBwgKCgkLDRYP
   function snapshot() { return JSON.stringify({ name:S.name, W:S.W, D:S.D, file:S.file || '', saved:S.saved || '', o:S.o.map(function (o) { var c = Object.assign({}, o); delete c.u; return c; }) }); }
   function commit() { hist.push(snapshot()); if (hist.length > 80) hist.shift(); }
   function persist() { try { localStorage.setItem(LS, snapshot()); } catch (e) {} }
-  function load(json) { S = norm(JSON.parse(json)); sel = null; }
+  function load(json) { S = norm(JSON.parse(json)); sel = null; fixSide(); }
+  // 보조책상은 둥근 끝이 칸막이 안쪽으로 들어가게 쓰는 일이 없으므로, 불러올 때도 붙어 있는 책상의 앉는 쪽으로 맞춘다 (손으로 돌린 것은 그대로)
+  function fixSide() { var n = 0; if (typeof autoFace !== 'function' || !S || !S.o) return 0; S.o.forEach(function (o) { if (o.k === 'p' && P[o.id] && /보조책상/.test(P[o.id].cat) && autoFace(o)) n++; }); return n; }
   try { var saved = localStorage.getItem(LS); if (saved) load(saved); } catch (e) {}
   if (!S) load(JSON.stringify(EX));
 
@@ -685,8 +687,10 @@ var IMGS = {"26313972":"/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAkGBwgHBgkIBwgKCgkLDRYP
       else if (!keepAxis && E[0] < 300 && E[0] < A[0] - 100) { nr = rOf(E[1], E[2]); snap = E[3]; }
       else if (A[0] < 700) { nr = rOf(A[1], A[2]); if (A[0] < 250) snap = A[3]; }   // 수납장은 벽을 등지고 문·서랍이 방 쪽
     } else {   // 책상
-      var ch = nearest(['chair'], 400), cr = ch ? dirTo(ch) : null;
-      if (ch && (cr % 180) === (r0 % 180)) nr = cr;             // 의자가 붙어 있으면 그쪽이 앉는 쪽
+      var ch = nearest(['chair'], 400), cr = ch ? dirTo(ch) : null, main = null;
+      if (/보조책상/.test(P[o.id].cat)) { var bd0 = 60; S.o.forEach(function (q) { if (q === o || faceKind(q) !== 'desk' || /보조책상/.test(P[q.id].cat)) return; var g3 = gapTo(q); if (g3 < bd0) { bd0 = g3; main = q; } }); }
+      if (main) nr = main.r;                                    // 보조책상은 붙어 있는 책상과 같은 쪽(앉는 쪽)으로 둥근 끝이 나온다
+      else if (ch && (cr % 180) === (r0 % 180)) nr = cr;            // 의자가 붙어 있으면 그쪽이 앉는 쪽
       else if (A[0] < 450) { nr = rOf(A[1], A[2]); if (A[0] < 200) snap = A[3]; }   // 벽에 붙이면 앉는 쪽이 방 쪽
       else if (A[0] < 1700) nr = rOf(-A[1], -A[2]);             // 벽과 사이가 뜨면 그 사이에 앉는다 (벽을 등지고 앉음)
     }
@@ -1925,6 +1929,7 @@ var IMGS = {"26313972":"/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAkGBwgHBgkIBwgKCgkLDRYP
   dimLabel();
   document.getElementById('autoBtn').onclick = function () { commit(); var n = autoAll(false, true); if (!n) hist.pop(); draw(); toast(n ? n + '개의 방향을 맞췄습니다. 마음에 안 들면 되돌리기' : '이미 방향이 맞습니다'); };
 
+  fixSide();
   renderList(); draw();
 })();
 </script>
