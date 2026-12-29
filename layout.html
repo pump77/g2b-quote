@@ -1496,7 +1496,8 @@ var IMGS = {"26313972":"/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAkGBwgHBgkIBwgKCgkLDRYP
     function M(c, ro, me) { return new T.MeshStandardMaterial({ color:c, roughness:ro == null ? 0.8 : ro, metalness:me || 0 }); }
     var mat = { floor:M(0xcfbc9f, 0.82), wall:M(0xd9dee3, 0.98), col:M(0xaeb5bc, 0.96), top:M(0xe2e6ea, 0.78), wood:M(0xd1b684, 0.72), steel:M(0x8b939a, 0.62, 0.22),
       chair:M(0x2b3036, 0.9), fchair:M(0x5d6874, 0.86), dark:M(0x23272b, 0.82), part:M(0x4f7acb, 0.94), alu:M(0xcfd6dc, 0.48, 0.38), box:M(0xbac7d2, 0.88),
-      door:M(0xb88a57, 0.7), glass:new T.MeshStandardMaterial({ color:0xc4dde9, roughness:0.18, emissive:0x8fb8d3, emissiveIntensity:0.12, transparent:true, opacity:0.72 }), bed:M(0xd4e0ea, 0.95) };
+      door:M(0xb88a57, 0.7), glass:new T.MeshStandardMaterial({ color:0xc4dde9, roughness:0.18, emissive:0x8fb8d3, emissiveIntensity:0.12, transparent:true, opacity:0.72 }), bed:M(0xd4e0ea, 0.95),
+      wglass:new T.MeshStandardMaterial({ color:0x7fc0ee, roughness:0.15, emissive:0x4aa3e0, emissiveIntensity:0.35, transparent:true, opacity:0.88 }), wframe:M(0x39424e, 0.6) };
     var walls = [], PH = {};
     function photo(id) {   // 제품 사진 → 앞면 그림 + 몸통 색 (무료, 브라우저 안에서)
       if (PH[id]) return PH[id];
@@ -1815,7 +1816,15 @@ var IMGS = {"26313972":"/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAkGBwgHBgkIBwgKCgkLDRYP
         B(g, x, fy, w, 45, 0, 2050, mat.door);
         B(g, -x - 110, fy - 30, 20, 30, 980, 120, mat.steel);
       }
-      else if (o.k === 'win') { B(g, x, y, w, d, 900, h, mat.glass); }
+      else if (o.k === 'win') {   // 창문: 진한 창틀 + 파란 유리 + 가운데 창살 + 창턱
+        var fr = 70, fd = d + 60, fy2 = y - 30;
+        B(g, x, y - 20, w, d + 40, 900, h, mat.wglass);
+        B(g, x - fr, fy2, w + fr * 2, fd, 900 - fr, fr, mat.wframe); B(g, x - fr, fy2, w + fr * 2, fd, 900 + h, fr, mat.wframe);
+        B(g, x - fr, fy2, fr, fd, 900, h, mat.wframe); B(g, -x, fy2, fr, fd, 900, h, mat.wframe);
+        var nm = Math.max(1, Math.round(w / 900)), mi;
+        for (mi = 1; mi < nm; mi++) B(g, x + w * mi / nm - 25, fy2, 50, fd, 900, h, mat.wframe);
+        B(g, x - fr - 40, fy2 - 50, w + fr * 2 + 80, fd + 100, 900 - fr - 30, 30, mat.col);
+      }
       else {
         var p = P[o.id], kd = kindOf(p.cat);
         if (KW3D[p.id] && /^aux/.test(KW3D[p.id].m)) {
