@@ -1142,11 +1142,11 @@ var IMGS = {"26313972":"/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAkGBwgHBgkIBwgKCgkLDRYP
     function isAux(q) { return q.k === 'p' && P[q.id] && /보조책상/.test(P[q.id].cat); }
     function seat(q) { if (q.k !== 'p' || !P[q.id]) return false; var fk = faceKind(q); return fk === 'desk' || fk === 'table' || fk === 'chair'; }
     function add(q0, hor) {
-      if (q0.l < 100 || q0.t < 100 || q0.r > S.W - 100 || q0.b > S.D - 100) return;               // 벽 쪽
+      if (q0.l < 100 || q0.t < 100 || q0.r > S.W - 100 || q0.b > S.D - 100) return false;         // 벽 쪽
       var has = S.o.some(function (q) { if (q.k !== 'box' || !/파티션/.test(q.name || '')) return false; var b = rect(q); return b.l < q0.r + 30 && b.r > q0.l - 30 && b.t < q0.b + 30 && b.b > q0.t - 30 && (fw(q) > fh(q)) === hor; });
-      if (has) return;
+      if (has) return true;
       last = { u:uidN++, k:'box', name:'파티션', r:hor ? 0 : 90, x:(q0.l + q0.r) / 2, y:(q0.t + q0.b) / 2, w:Math.round(hor ? q0.r - q0.l : q0.b - q0.t), d:T, h:1560 };
-      S.o.push(last); made++;
+      S.o.push(last); made++; return true;
     }
     S.o.filter(function (q) { return q.k === 'p' && P[q.id] && faceKind(q) === 'desk' && !isAux(q) && (!only || q === only); }).forEach(function (dk) {
       var R = rect(dk), hor = !(dk.r % 180), mem = [dk];
@@ -1160,9 +1160,9 @@ var IMGS = {"26313972":"/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAkGBwgHBgkIBwgKCgkLDRYP
       // 뒤집어서 "가로로 놓인 책상" 기준으로 계산: a0~a1 = 책상 길이 방향, c0~c1 = 깊이 방향
       function ax(b) { return hor ? { a0:b.l, a1:b.r, c0:b.t, c1:b.b } : { a0:b.t, a1:b.b, c0:b.l, c1:b.r }; }
       var M = ax(R), others = S.o.filter(function (q) { return seat(q) && mem.indexOf(q) < 0; }).map(function (q) { return ax(rect(q)); });
-      function mk(a0, a1, c0, c1, h2) { add(hor ? { l:a0, r:a1, t:c0, b:c1 } : { l:c0, r:c1, t:a0, b:a1 }, hor ? h2 : !h2); }
+      function mk(a0, a1, c0, c1, h2) { return add(hor ? { l:a0, r:a1, t:c0, b:c1 } : { l:c0, r:c1, t:a0, b:a1 }, hor ? h2 : !h2); }
       // 1) 바라보는 쪽에 다른 자리가 있으면 책상 길이만큼
-      var dmin = null;
+      var dmin = null, front = false;
       others.forEach(function (b) {
         if (Math.min(b.a1, M.a1) - Math.max(b.a0, M.a0) < 100) return;
         var d = sg < 0 ? M.c0 - b.c1 : b.c0 - M.c1;
@@ -1170,9 +1170,9 @@ var IMGS = {"26313972":"/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAkGBwgHBgkIBwgKCgkLDRYP
       });
       if (dmin !== null || only) {
         var off = dmin !== null && dmin < T ? Math.max(0, dmin) / 2 : T / 2, e = sg < 0 ? M.c0 - off : M.c1 + off;
-        mk(M.a0, M.a1, e - T / 2, e + T / 2, true);
+        front = mk(M.a0, M.a1, e - T / 2, e + T / 2, true);
       }
-      // 2) 바로 옆(1.5m 안)에 다른 자리가 있으면 그쪽에 책상 깊이만큼
+      // 2) 바로 옆(1.5m 안)에 다른 자리가 있으면 그쪽에 책상 깊이만큼. 앞을 가렸으면 양옆도 함께(ㄷ자)
       [-1, 1].forEach(function (s) {
         var g = null;
         others.forEach(function (b) {
@@ -1180,8 +1180,8 @@ var IMGS = {"26313972":"/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAkGBwgHBgkIBwgKCgkLDRYP
           var d = s < 0 ? M.a0 - b.a1 : b.a0 - M.a1;
           if (d > -50 && d < 1500 && (g === null || d < g)) g = d;
         });
-        if (g === null) return;
-        var off = g < T ? Math.max(0, g) / 2 : T / 2, e = s < 0 ? M.a0 - off : M.a1 + off;
+        if (g === null && !front) return;
+        var off = g !== null && g < T ? Math.max(0, g) / 2 : T / 2, e = s < 0 ? M.a0 - off : M.a1 + off;
         mk(e - T / 2, e + T / 2, M.c0, M.c1, false);
       });
     });
