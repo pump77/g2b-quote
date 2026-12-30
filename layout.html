@@ -210,7 +210,7 @@
     <div class="card">
       <div class="printOnly"><h2 id="pTitle"></h2><p class="legend" id="pMeta"></p></div>
       <div id="planBox"><svg id="plan" xmlns="http://www.w3.org/2000/svg"></svg><div id="fbar"></div></div>
-      <p class="legend noprint">가구 끌어서 옮기기 · 오른쪽 목록에서 누르거나 끌어다 놓기 · 선택 후 <b>R</b> 회전, <b>Delete</b> 삭제, <b>D</b> 복제, 화살표 10mm(Shift 100mm) 이동 · 벽·다른 가구 모서리에 자동으로 붙음 · 휠로 확대/축소, 빈 곳을 끌면 화면 이동 · <b>초록 숫자</b> = 선택한 가구와 벽·가구 사이 거리</p>
+      <p class="legend noprint">가구 끌어서 옮기기 · 오른쪽 목록에서 누르거나 끌어다 놓기 · 선택 후 <b>R</b> 회전, <b>Delete</b> 삭제, <b>D</b> 복제, 화살표 10mm(Shift 100mm) 이동 · 벽·다른 가구 모서리에 자동으로 붙음 · 휠로 확대/축소 · <b>빈 곳을 끌면 네모 안의 가구를 한꺼번에 선택</b>(함께 옮기기·회전·삭제), Shift+클릭으로 하나씩 더 고르기 · 화면 이동은 휠 버튼이나 오른쪽 버튼으로 끌기 · <b>초록 숫자</b> = 선택한 가구와 벽·가구 사이 거리</p>
     </div>
     <div class="card" id="card3d">
       <h2>투시도 (3D) <button id="btn3d" class="noprint">3D로 보기</button><button id="wall3d" class="noprint" style="display:none">벽 숨기기</button><button id="quality3d" class="noprint" style="display:none">일반 품질</button><button id="save3d" class="noprint" style="display:none">3D 이미지 저장</button><span class="legend noprint" id="hint3d">마우스로 끌어서 돌리고, 휠로 확대/축소</span></h2>
@@ -276,7 +276,8 @@
     <li><b>📏 치수 넣기 / 빼기</b>: 평면도의 가구마다 가로·깊이 치수(mm, 파란 숫자)와 벽에서 가구까지, 가구에서 가구까지(책상과 책상 사이 등)의 거리(초록 숫자)가 기본으로 보입니다. 위쪽 <b>치수 빼기</b>를 누르면 숨겨지고, 다시 누르면 나옵니다. 보이는 채로 인쇄하면 인쇄에도 나옵니다.</li>
     <li><b>✨ 자동 배치</b>: 방 크기와 문·창문을 먼저 잡고, 들어갈 가구를 오른쪽 목록에서 모두 눌러 넣은 뒤(자리는 아무 데나) 누르면 배치 샘플이 여러 개 나옵니다. 마음에 드는 것을 누르면 그대로 놓이고, 끌어서 다듬으면 됩니다. 싫으면 <b>↶ 되돌리기</b>.</li>
     <li><b style="color:#0b7a3e">초록 숫자</b>는 선택한 가구와 벽·가구 사이 거리(통로 폭)입니다.</li>
-    <li>마우스 휠로 확대·축소, 빈 곳을 끌면 화면 이동, 빈 곳을 두 번 누르면 원래 크기로 돌아옵니다.</li>
+    <li><b>여러 개 한꺼번에</b>: 빈 곳에서 마우스를 끌면 네모가 생기고, 그 안에 걸린 가구가 모두 선택됩니다. 선택된 것 중 하나를 끌면 함께 움직이고, 위에 뜨는 <b>함께 회전</b>을 누르면 묶음 전체가 방향을 바꿉니다. Shift를 누른 채 가구를 누르면 하나씩 더 고르거나 뺄 수 있습니다.</li>
+    <li>마우스 휠로 확대·축소, 휠 버튼이나 오른쪽 버튼으로 끌면(또는 스페이스바를 누른 채 끌면) 화면 이동, 빈 곳을 두 번 누르면 원래 크기로 돌아옵니다. 휴대폰·태블릿에서는 손가락으로 끌면 화면이 움직입니다.</li>
   </ul>
   <h4>4. 메모 사진으로 한 번에 배치</h4>
   <ul>
@@ -362,7 +363,7 @@ var IMGS = {"26313972":"/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAkGBwgHBgkIBwgKCgkLDRYP
   ]};
 
   // ---------- 상태 ----------
-  var S, sel = null, uidN = 1, hist = [];
+  var S, sel = null, multi = [], uidN = 1, hist = [];
   var LS = 'kwchair_layout_v1';
   function norm(st) {
     st.o.forEach(function (o) {
@@ -376,7 +377,7 @@ var IMGS = {"26313972":"/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAkGBwgHBgkIBwgKCgkLDRYP
   function snapshot() { return JSON.stringify({ name:S.name, W:S.W, D:S.D, file:S.file || '', saved:S.saved || '', o:S.o.map(function (o) { var c = Object.assign({}, o); delete c.u; return c; }) }); }
   function commit() { hist.push(snapshot()); if (hist.length > 80) hist.shift(); }
   function persist() { try { localStorage.setItem(LS, snapshot()); } catch (e) {} }
-  function load(json) { S = norm(JSON.parse(json)); sel = null; fixSide(); }
+  function load(json) { S = norm(JSON.parse(json)); sel = null; multi = []; fixSide(); }
   // 보조책상은 둥근 끝이 칸막이 안쪽으로 들어가게 쓰는 일이 없으므로, 불러올 때도 붙어 있는 책상의 앉는 쪽으로 맞춘다 (손으로 돌린 것은 그대로)
   function fixSide() { var n = 0; if (typeof autoFace !== 'function' || !S || !S.o) return 0; S.o.forEach(function (o) { if (o.k === 'p' && P[o.id] && /보조책상/.test(P[o.id].cat) && autoFace(o)) n++; }); return n; }
   try { var saved = localStorage.getItem(LS); if (saved) load(saved); } catch (e) {}
@@ -581,6 +582,13 @@ var IMGS = {"26313972":"/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAkGBwgHBgkIBwgKCgkLDRYP
         var t2 = el('text', { transform:'translate(' + (left ? a.l + f2 * 1.1 : a.r - f2 * 0.4) + ',' + o.y + ') rotate(-90)', 'font-size':f2, 'stroke-width':f2 * 0.28 }, dg); t2.textContent = fmt(h2);
       });
     }
+    // 여러 개 선택(네모로 끌어서 고른 것) 표시
+    if (sel != null) multi = [];
+    multi = multi.filter(function (u) { return S.o.some(function (o) { return o.u === u; }); });
+    if (multi.length) {
+      var mg = el('g', { 'pointer-events':'none' }, svg), mk = pxmm();
+      S.o.forEach(function (o) { if (multi.indexOf(o.u) < 0) return; var a = rect(o); el('rect', { x:a.l, y:a.t, width:a.r - a.l, height:a.b - a.t, fill:'rgba(36,86,200,0.16)', stroke:'#2456c8', 'stroke-width':3 * mk, 'stroke-dasharray':(8 * mk) + ' ' + (5 * mk) }, mg); });
+    }
     var so = S.o.find(function (o) { return o.u === sel; });
     if (so && !isRoomPart(so)) {
       var gg = el('g', {}, svg), gf = Math.max(90, fs * 0.62);
@@ -602,21 +610,78 @@ var IMGS = {"26313972":"/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAkGBwgHBgkIBwgKCgkLDRYP
   function pt(ev) { var p = svg.createSVGPoint(); p.x = ev.clientX; p.y = ev.clientY; return p.matrixTransform(svg.getScreenCTM().inverse()); }
   function pxmm() { var m = svg.getScreenCTM(); return 1 / m.a; }
   var drag = null;
+  var spaceDown = false, overSvg = false;
+  svg.addEventListener('pointerenter', function () { overSvg = true; }); svg.addEventListener('pointerleave', function () { overSvg = false; });
+  document.addEventListener('keydown', function (ev) { if (ev.key === ' ' && overSvg && !/INPUT|SELECT|TEXTAREA|BUTTON/.test(document.activeElement.tagName)) { spaceDown = true; ev.preventDefault(); } });
+  document.addEventListener('keyup', function (ev) { if (ev.key === ' ') spaceDown = false; });
+  svg.addEventListener('mousedown', function (ev) { if (ev.button === 1) ev.preventDefault(); });
+  svg.addEventListener('contextmenu', function (ev) { ev.preventDefault(); });
+  function grp() { return S.o.filter(function (o) { return multi.indexOf(o.u) >= 0; }); }
+  function grpBox(os) { var B = { l:1e9, r:-1e9, t:1e9, b:-1e9 }; os.forEach(function (o) { var a = rect(o); B.l = Math.min(B.l, a.l); B.r = Math.max(B.r, a.r); B.t = Math.min(B.t, a.t); B.b = Math.max(B.b, a.b); }); return B; }
+  function grpRotate() {   // 고른 것 전체를 묶음 가운데 기준으로 90도
+    var os = grp(); if (!os.length) return; commit();
+    var B = grpBox(os), cx = Math.round((B.l + B.r) / 20) * 10, cy = Math.round((B.t + B.b) / 20) * 10;
+    os.forEach(function (o) { var dx = o.x - cx, dy = o.y - cy; o.x = cx - dy; o.y = cy + dx; o.r = (o.r + 90) % 360; o.mr = 1; });
+    var N = grpBox(os), sx = 0, sy = 0;   // 방 밖으로 나가면 안으로 밀어 넣기
+    if (N.r - N.l <= S.W) { if (N.l < 0) sx = -N.l; else if (N.r > S.W) sx = S.W - N.r; }
+    if (N.b - N.t <= S.D) { if (N.t < 0) sy = -N.t; else if (N.b > S.D) sy = S.D - N.b; }
+    os.forEach(function (o) { o.x += sx; o.y += sy; });
+    draw();
+  }
+  function grpDelete() { if (!multi.length) return; commit(); S.o = S.o.filter(function (o) { return multi.indexOf(o.u) < 0; }); multi = []; draw(); }
   svg.addEventListener('pointerdown', function (ev) {
     var g = ev.target.closest('.obj'), p = pt(ev);
+    function pan() { drag = { pan:true, cx:ev.clientX, cy:ev.clientY, vx:VB.x, vy:VB.y, s:pxmm() }; }
+    if (ev.button === 1 || ev.button === 2 || spaceDown) { pan(); svg.setPointerCapture(ev.pointerId); return; }
     if (g) {
       var u = +g.getAttribute('data-u'), o = S.o.find(function (x) { return x.u === u; });
-      sel = u; commit(); drag = { o:o, dx:p.x - o.x, dy:p.y - o.y, moved:false };
-    } else { if (sel) { sel = null; } drag = { pan:true, cx:ev.clientX, cy:ev.clientY, vx:VB.x, vy:VB.y, s:pxmm() }; }
+      if (ev.shiftKey) {   // Shift+클릭: 하나씩 더 고르기 / 빼기
+        var cur = multi.length ? multi.slice() : (sel != null ? [sel] : []), ix = cur.indexOf(u);
+        if (ix >= 0) cur.splice(ix, 1); else cur.push(u);
+        sel = null; multi = cur; if (multi.length === 1) { sel = multi[0]; multi = []; }
+        drag = null; draw(); return;
+      }
+      if (multi.indexOf(u) >= 0) { commit(); drag = { grp:grp().map(function (q) { return { o:q, x:q.x, y:q.y }; }), sx:p.x, sy:p.y, moved:false }; }
+      else { multi = []; sel = u; commit(); drag = { o:o, dx:p.x - o.x, dy:p.y - o.y, moved:false }; }
+    } else {
+      sel = null; multi = [];
+      if (ev.pointerType === 'mouse') drag = { box:true, x0:p.x, y0:p.y, cx:ev.clientX, cy:ev.clientY }; else pan();
+    }
     svg.setPointerCapture(ev.pointerId); draw();
   });
   svg.addEventListener('pointermove', function (ev) {
     if (!drag) return;
     if (drag.pan) { VB.x = drag.vx - (ev.clientX - drag.cx) * drag.s; VB.y = drag.vy - (ev.clientY - drag.cy) * drag.s; svg.setAttribute('viewBox', [VB.x, VB.y, VB.w, VB.h].join(' ')); posBar(); return; }
-    var p = pt(ev); drag.moved = true; drag.free = ev.altKey;
+    var p = pt(ev);
+    if (drag.box) {   // 빈 곳을 끌면 네모로 여러 개 고르기
+      if (!drag.el && Math.abs(ev.clientX - drag.cx) + Math.abs(ev.clientY - drag.cy) < 5) return;
+      var k = pxmm();
+      if (!drag.el) drag.el = el('rect', { fill:'rgba(36,86,200,0.10)', stroke:'#2456c8', 'stroke-width':1.5 * k, 'stroke-dasharray':(6 * k) + ' ' + (4 * k), 'pointer-events':'none' }, svg);
+      drag.x1 = p.x; drag.y1 = p.y;
+      drag.el.setAttribute('x', Math.min(drag.x0, p.x)); drag.el.setAttribute('y', Math.min(drag.y0, p.y));
+      drag.el.setAttribute('width', Math.abs(p.x - drag.x0)); drag.el.setAttribute('height', Math.abs(p.y - drag.y0));
+      return;
+    }
+    if (drag.grp) {
+      var gx = Math.round((p.x - drag.sx) / 10) * 10, gy = Math.round((p.y - drag.sy) / 10) * 10;
+      drag.moved = true; drag.grp.forEach(function (m) { m.o.x = m.x + gx; m.o.y = m.y + gy; }); draw(); return;
+    }
+    drag.moved = true; drag.free = ev.altKey;
     place(drag.o, p.x - drag.dx, p.y - drag.dy, ev.altKey); draw();
   });
-  function endDrag() { if (drag && drag.o && !drag.moved) hist.pop(); else if (drag && drag.o && !drag.free && autoFace(drag.o)) draw(); drag = null; posBar(); }
+  function endDrag() {
+    if (drag && drag.box) {
+      if (drag.el) {
+        var L = Math.min(drag.x0, drag.x1), R = Math.max(drag.x0, drag.x1), T = Math.min(drag.y0, drag.y1), Bt = Math.max(drag.y0, drag.y1);
+        var hits = S.o.filter(function (o) { if (isRoomPart(o)) return false; var a = rect(o); return a.l < R && a.r > L && a.t < Bt && a.b > T; }).map(function (o) { return o.u; });
+        if (hits.length === 1) sel = hits[0]; else multi = hits;
+        if (hits.length > 1) toast(hits.length + '개를 골랐습니다. 끌면 함께 움직이고, 위 버튼으로 함께 회전·삭제할 수 있습니다');
+      }
+      drag = null; draw(); return;
+    }
+    if (drag && drag.grp) { if (!drag.moved) hist.pop(); drag = null; draw(); return; }
+    if (drag && drag.o && !drag.moved) hist.pop(); else if (drag && drag.o && !drag.free && autoFace(drag.o)) draw(); drag = null; posBar();
+  }
   window.addEventListener('resize', function () { posBar(); });
   svg.addEventListener('pointerup', endDrag); svg.addEventListener('pointercancel', endDrag);
   svg.addEventListener('wheel', function (ev) {
@@ -648,6 +713,14 @@ var IMGS = {"26313972":"/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAkGBwgHBgkIBwgKCgkLDRYP
   document.addEventListener('keydown', function (ev) {
     if (/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)) return;
     if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === 'z') { ev.preventDefault(); undo(); return; }
+    if (multi.length > 1) {   // 여러 개 선택했을 때
+      var st2 = ev.shiftKey ? 100 : 10, mv2 = { ArrowLeft:[-st2, 0], ArrowRight:[st2, 0], ArrowUp:[0, -st2], ArrowDown:[0, st2] }[ev.key];
+      if (mv2) { ev.preventDefault(); commit(); grp().forEach(function (q) { q.x += mv2[0]; q.y += mv2[1]; }); draw(); }
+      else if (ev.key === 'r' || ev.key === 'R' || ev.key === 'ㄱ') grpRotate();
+      else if (ev.key === 'Delete' || ev.key === 'Backspace') { ev.preventDefault(); grpDelete(); }
+      else if (ev.key === 'Escape') { multi = []; draw(); }
+      return;
+    }
     var o = S.o.find(function (x) { return x.u === sel; }); if (!o) return;
     var st = ev.shiftKey ? 100 : 10, mv = { ArrowLeft:[-st, 0], ArrowRight:[st, 0], ArrowUp:[0, -st], ArrowDown:[0, st] }[ev.key];
     if (mv) { ev.preventDefault(); commit(); o.x += mv[0]; o.y += mv[1]; draw(); }
@@ -1224,7 +1297,27 @@ var IMGS = {"26313972":"/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAkGBwgHBgkIBwgKCgkLDRYP
   // ---------- 선택한 가구 정보 ----------
   var selBox = document.getElementById('sel'), fbar = document.getElementById('fbar'), planBox = document.getElementById('planBox');
   ['pointerdown', 'wheel', 'dblclick'].forEach(function (t) { fbar.addEventListener(t, function (e) { e.stopPropagation(); }); });
+  // 여러 개 선택했을 때 뜨는 버튼 줄
+  var mbar = document.createElement('div');
+  mbar.className = 'noprint';
+  mbar.style.cssText = 'position:absolute;display:none;gap:6px;align-items:center;background:#fff;border:1px solid #c5d0dc;border-radius:10px;padding:6px 8px;box-shadow:0 4px 14px rgba(0,0,0,.18);z-index:6;font-size:14px;white-space:nowrap';
+  var mbs = 'style="font:inherit;font-weight:700;padding:6px 12px;border:1px solid #c5d0dc;border-radius:8px;background:#fff;cursor:pointer';
+  mbar.innerHTML = '<b id="mCnt" style="color:#2456c8;margin:0 4px"></b><button type="button" id="mRot" ' + mbs + '">함께 회전</button><button type="button" id="mDel" ' + mbs + ';color:#c0392b">삭제</button><button type="button" id="mOff" ' + mbs + '">선택 풀기</button>';
+  planBox.appendChild(mbar);
+  ['pointerdown', 'wheel', 'dblclick'].forEach(function (t) { mbar.addEventListener(t, function (e) { e.stopPropagation(); }); });
+  mbar.querySelector('#mRot').onclick = function () { grpRotate(); };
+  mbar.querySelector('#mDel').onclick = function () { grpDelete(); };
+  mbar.querySelector('#mOff').onclick = function () { multi = []; draw(); };
+  function posMulti() {
+    var os = grp();
+    if (os.length < 2 || (drag && drag.moved)) { mbar.style.display = 'none'; return; }
+    var m = svg.getScreenCTM(), bx = planBox.getBoundingClientRect(), B = grpBox(os);
+    mbar.style.display = 'flex'; mbar.querySelector('#mCnt').textContent = os.length + '개 선택';
+    var w = mbar.offsetWidth, cx = m.a * (B.l + B.r) / 2 + m.e - bx.left, top = m.d * B.t + m.f - bx.top - mbar.offsetHeight - 10;
+    mbar.style.left = Math.max(4, Math.min(planBox.clientWidth - w - 4, cx - w / 2)) + 'px'; mbar.style.top = Math.max(4, top) + 'px';
+  }
   function posBar() {   // 선택한 가구 바로 위에 버튼 띄우기
+    posMulti();
     var o = S.o.find(function (x) { return x.u === sel; });
     if (!o || (drag && drag.moved)) { fbar.style.display = 'none'; return; }
     var m = svg.getScreenCTM(), bx = planBox.getBoundingClientRect(), a = rect(o);
