@@ -1286,7 +1286,11 @@ var IMGS = {"26313972":"/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAkGBwgHBgkIBwgKCgkLDRYP
     function seat(q) { if (q.k !== 'p' || !P[q.id]) return false; var fk = faceKind(q); return fk === 'desk' || fk === 'table' || fk === 'chair'; }
     function add(q0, hor) {
       if (q0.l < 100 || q0.t < 100 || q0.r > S.W - 100 || q0.b > S.D - 100) return false;         // 벽 쪽
-      var has = S.o.some(function (q) { if (q.k !== 'box' || !/파티션/.test(q.name || '')) return false; var b = rect(q); return b.l < q0.r + 30 && b.r > q0.l - 30 && b.t < q0.b + 30 && b.b > q0.t - 30 && (fw(q) > fh(q)) === hor; });
+      var has = S.o.some(function (q) { if (q.k !== 'box' || !/파티션/.test(q.name || '')) return false; var b = rect(q); if ((fw(q) > fh(q)) !== hor) return false;
+        // 같은 줄에서 길이 방향으로 100mm 넘게 겹칠 때만 "이미 있음" (끝과 끝이 맞닿은 옆 책상 파티션은 겹친 것이 아님)
+        var along = hor ? Math.min(b.r, q0.r) - Math.max(b.l, q0.l) : Math.min(b.b, q0.b) - Math.max(b.t, q0.t);
+        var across = hor ? (b.t < q0.b + 30 && b.b > q0.t - 30) : (b.l < q0.r + 30 && b.r > q0.l - 30);
+        return across && along > 100; });
       if (has) return true;
       var Lg = Math.round(hor ? q0.r - q0.l : q0.b - q0.t), ws = partSplit(Lg), sm = ws.reduce(function (a, b) { return a + b; }, 0);
       var pos = (hor ? (q0.l + q0.r) / 2 : (q0.t + q0.b) / 2) - sm / 2, cx = (q0.l + q0.r) / 2, cy = (q0.t + q0.b) / 2;
