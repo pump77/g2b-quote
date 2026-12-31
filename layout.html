@@ -264,7 +264,7 @@
     <li>맨 위 <b>방 이름</b>, <b>가로·세로(mm)</b>를 적으세요. 처음 화면의 "특별 보좌관실"은 예시입니다.</li>
     <li>빈 방에서 시작하려면 <b>새 방</b>을 누르세요. 놓여 있던 가구가 모두 지워집니다(실수로 눌렀으면 <b>↶ 되돌리기</b>).</li>
     <li>오른쪽 위 <b>+ 출입문 · + 창문 · + 기둥 · + 파티션 · + 직접 입력</b>으로 방 구조와 제작 가구를 넣습니다. 선택하면 가로·깊이·높이를 고칠 수 있어요.</li>
-    <li><b>네모가 아닌 방</b>: 맨 위 방 크기 칸 옆의 <b>방 모양 고르기</b>에서 ㄱ자·ㄴ자·ㄷ자·凸자를 고르면 바로 그 모양이 됩니다. 더 다양한 모양은 <b>+ 꺾인 곳</b>을 눌러 &quot;방에서 빼는 곳&quot;을 원하는 만큼 넣으세요. 끌어서 벽이나 모서리에 붙이고, 누르면 가로·세로를 고칠 수 있습니다. 빠진 곳에 걸리는 가구는 붙어 있는 것끼리 묶어서 방 안 가장 가까운 빈자리로 저절로 옮겨지고(그 벽에 있던 문·창은 직접 옮겨 주세요), 3D에서도 벽이 그 모양대로 서며, 자동 배치도 그 자리를 피해 갑니다. 방 가로·세로에는 가장 긴 쪽 길이를 넣으세요.</li>
+    <li><b>네모가 아닌 방</b>: 맨 위 방 크기 칸 옆의 <b>방 모양 고르기</b>에서 ㄱ자·ㄴ자·ㄷ자·凸자를 고르면 바로 그 모양이 됩니다. 더 다양한 모양은 <b>+ 꺾인 곳</b>을 눌러 &quot;방에서 빼는 곳&quot;을 원하는 만큼 넣으세요. 끌어서 벽이나 모서리에 붙이고, 누르면 가로·세로를 고칠 수 있습니다. 빠진 곳에 걸리는 가구는 붙어 있는 것끼리 묶어서 방 안 가장 가까운 빈자리로 저절로 옮겨지고(그 벽에 있던 문·창은 직접 옮겨 주세요. 문·창은 벽 가까이 끌어다 놓으면 꺾인 벽에도 저절로 붙고 문 방향도 맞춰집니다), 3D에서도 벽이 그 모양대로 서며, 자동 배치도 그 자리를 피해 갑니다. 방 가로·세로에는 가장 긴 쪽 길이를 넣으세요.</li>
     <li><b>파티션은 한 번만 누르시면 자동 세팅됩니다.</b> 책상을 먼저 놓은 뒤 <b>+ 파티션</b>을 누르면 서로 눈이 마주치는 자리에 알아서 놓입니다. 앉아서 바라보는 쪽에 다른 자리가 있으면 책상 길이만큼, 바로 옆에 다른 자리가 있으면 책상 깊이만큼 놓습니다. 책상 하나를 선택하고 누르면 그 책상에만 놓습니다. 더 가릴 곳이 없으면 낱개 파티션(1200)이 들어갑니다. 파티션은 <b>60T 일반형 규격</b>(폭 600·700·800·1000·1200, 높이 960·1160·1360·1560·1760)으로 놓이며, 책상 길이에 맞춰 규격 폭을 이어 붙입니다(예: 1800 = 1000 + 800). 파티션을 누르면 폭과 높이를 규격 중에서 고를 수 있고, 물품 목록에 모델명(KTT-폭높이)이 나옵니다.</li>
   </ul>
   <h4>2. 가구 넣기</h4>
@@ -809,7 +809,8 @@ var IMGS = {"26313972":"/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAkGBwgHBgkIBwgKCgkLDRYP
       drag = null; draw(); return;
     }
     if (drag && drag.grp) { if (!drag.moved) hist.pop(); drag = null; draw(); return; }
-    if (drag && drag.o && drag.moved && drag.o.k === 'cut') { var ev2 = evictCuts(); drag = null; draw(); if (ev2) toast('빠진 곳에 걸린 가구 ' + ev2 + '개를 방 안으로 옮겼습니다'); return; }
+    if (drag && drag.o && drag.moved && !drag.free && (drag.o.k === 'door' || drag.o.k === 'win')) { wallFix(drag.o); drag = null; draw(); posBar(); return; }
+    if (drag && drag.o && drag.moved && drag.o.k === 'cut') { var ev2 = evictCuts(); wallFixAll(); drag = null; draw(); if (ev2) toast('빠진 곳에 걸린 가구 ' + ev2 + '개를 방 안으로 옮겼습니다'); return; }
     if (drag && drag.o && !drag.moved) hist.pop(); else if (drag && drag.o && !drag.free && autoFace(drag.o)) draw(); drag = null; posBar();
   }
   window.addEventListener('resize', function () { posBar(); });
@@ -820,6 +821,33 @@ var IMGS = {"26313972":"/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAkGBwgHBgkIBwgKCgkLDRYP
   }, { passive:false });
   svg.addEventListener('dblclick', function (ev) { if (!ev.target.closest('.obj')) { fitView(); draw(); } });
 
+  // 문·창을 가장 가까운 벽에 맞춤: 바깥 네 벽 + 꺾인 곳의 안쪽 벽. 문은 문틀 쪽이 벽에 닿게 방향까지 돌린다
+  function wallFind(o) {
+    var W = S.W, D = S.D, door = o.k === 'door', half = door ? o.w / 2 : o.d / 2, tol = door ? o.w / 2 + 350 : 400;
+    var cuts = S.o.filter(function (q) { return q.k === 'cut'; }).map(function (q) { var a = rect(q); return { l:Math.max(0, a.l), r:Math.min(W, a.r), t:Math.max(0, a.t), b:Math.min(D, a.b) }; }).filter(function (c) { return c.r - c.l > 10 && c.b - c.t > 10; });
+    var c = [{ ax:'y', v:D, s0:0, s1:W, n:[0, 1] }, { ax:'y', v:0, s0:0, s1:W, n:[0, -1] }, { ax:'x', v:0, s0:0, s1:D, n:[-1, 0] }, { ax:'x', v:W, s0:0, s1:D, n:[1, 0] }];
+    cuts.forEach(function (k) {
+      if (k.l > 1) c.push({ ax:'x', v:k.l, s0:k.t, s1:k.b, n:[1, 0] });
+      if (k.r < W - 1) c.push({ ax:'x', v:k.r, s0:k.t, s1:k.b, n:[-1, 0] });
+      if (k.t > 1) c.push({ ax:'y', v:k.t, s0:k.l, s1:k.r, n:[0, 1] });
+      if (k.b < D - 1) c.push({ ax:'y', v:k.b, s0:k.l, s1:k.r, n:[0, -1] });
+    });
+    var best = null;
+    c.forEach(function (w) {
+      var p = w.ax === 'y' ? o.y : o.x, s = w.ax === 'y' ? o.x : o.y, dist = Math.abs(p - w.v);
+      if (dist > tol || s < w.s0 - 200 || s > w.s1 + 200) return;
+      var hw = o.w / 2, al = w.s1 - w.s0 < o.w ? (w.s0 + w.s1) / 2 : Math.max(w.s0 + hw, Math.min(w.s1 - hw, s));
+      var sg = w.ax === 'y' ? w.n[1] : w.n[0], pp = door ? w.v - sg * half : w.v + sg * half, inn = w.v - sg * 50;   // inn = 벽 바로 안쪽(방 쪽) 점
+      var ix = w.ax === 'y' ? al : inn, iy = w.ax === 'y' ? inn : al;
+      if (ix < 0 || ix > W || iy < 0 || iy > D || cuts.some(function (k) { return ix > k.l && ix < k.r && iy > k.t && iy < k.b; })) return;   // 그 자리는 방 밖(꺾여 없어진 벽)
+      if (best && best.dist <= dist) return;
+      best = { dist:dist, x:w.ax === 'y' ? al : pp, y:w.ax === 'y' ? pp : al, n:w.n, r:door ? (w.n[1] === 1 ? 0 : w.n[0] === -1 ? 90 : w.n[1] === -1 ? 180 : 270) : (w.ax === 'y' ? 0 : 90) };
+    });
+    return best;
+  }
+  function wallFix(o) { var b = wallFind(o); if (!b) return false; var ch = o.x !== b.x || o.y !== b.y || ((o.r % 360) + 360) % 360 !== b.r; o.x = b.x; o.y = b.y; o.r = b.r; return ch; }
+  function wallFixAll() { var c = 0; S.o.forEach(function (o) { if ((o.k === 'door' || o.k === 'win') && wallFix(o)) c++; }); return c; }
+  setTimeout(function () { if (wallFixAll()) draw(); }, 0);   // 예전에 벽에서 떨어져 저장된 문·창도 열 때 바로잡음
   // 모서리 자석 + 10mm 격자
   function place(o, x, y, free) {
     var a = fw(o) / 2, b = fh(o) / 2;
@@ -2274,7 +2302,7 @@ var IMGS = {"26313972":"/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAkGBwgHBgkIBwgKCgkLDRYP
         var ex0 = L ? -600 : c.l, ex1 = R ? W + 600 : c.r, ey0 = Tp ? -600 : c.t, ey1 = Bm ? D + 600 : c.b;   // 방 밖 바닥은 밋밋한 회색으로 덮어 방 바닥과 구분
         var sl = new T.Mesh(new T.BoxGeometry((ex1 - ex0) / 1000, 0.006, (ey1 - ey0) / 1000), mat.out); sl.position.set((ex0 + ex1) / 2000, 0.003, (ey0 + ey1) / 2000); sl.receiveShadow = true; root.add(sl);
       });
-      S.o.forEach(function (o) { if (o.k === 'p' && !P[o.id]) return; var g = furn(o); root.add(g); if (o.k === 'win') { g.userData.n = o.y < D / 2 ? [0, -1] : [0, 1]; if (Math.abs(o.x) < 200 || Math.abs(o.x - W) < 200) g.userData.n = [o.x < W / 2 ? -1 : 1, 0]; walls.push(g); }
+      S.o.forEach(function (o) { if (o.k === 'p' && !P[o.id]) return; var g = furn(o); root.add(g); if (o.k === 'win') { g.userData.n = o.y < D / 2 ? [0, -1] : [0, 1]; if (Math.abs(o.x) < 200 || Math.abs(o.x - W) < 200) g.userData.n = [o.x < W / 2 ? -1 : 1, 0]; var wf = wallFind(o); if (wf) g.userData.n = wf.n; walls.push(g); }
         if (o.k === 'door') { var rr = ((o.r % 360) + 360) % 360, nx = Math.round(-Math.sin(rr * Math.PI / 180)), ny = Math.round(Math.cos(rr * Math.PI / 180)); g.userData.n = [nx, ny]; walls.push(g); } });
       var R = Math.max(W, D) / 1000; sun.position.set(W / 2000 - R * 0.4, R * 1.6, D / 2000 - R * 0.9); sun.target.position.set(W / 2000, 0, D / 2000); sc.left=sc.bottom=-Math.max(3,R*0.9); sc.right=sc.top=Math.max(3,R*0.9); sc.far=Math.max(60,R*4); sc.updateProjectionMatrix();
       v3.render();
