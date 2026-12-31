@@ -230,7 +230,7 @@
   <aside>
     <div class="card">
       <div class="tabs">
-        <button data-add="door">+ 출입문</button><button data-add="win">+ 창문</button><button data-add="col">+ 기둥</button><button data-add="part" title="한 번만 누르면 책상 크기에 맞춰, 서로 마주치는 자리에 자동으로 놓입니다">+ 파티션</button><button data-add="box">+ 직접 입력</button>
+        <button data-add="door">+ 출입문</button><button data-add="win">+ 창문</button><button data-add="col">+ 기둥</button><button data-add="cut" title="방이 네모가 아닐 때: 방에서 빼는 곳을 넣어 ㄱ자·ㄷ자 같은 모양을 만듭니다. 끌어서 옮기고, 눌러서 크기를 고칩니다">+ 꺾인 곳</button><select id="shapeSel" title="자주 쓰는 방 모양을 한 번에 만듭니다" style="font:inherit;padding:6px 8px;border:1px solid #c5d0dc;border-radius:8px;background:#fff"><option value="">방 모양 고르기</option><option value="rect">네모 (꺾인 곳 모두 없애기)</option><option value="tr">ㄱ자 · 오른쪽 위가 빠짐</option><option value="tl">ㄱ자 · 왼쪽 위가 빠짐</option><option value="br">ㄴ자 · 오른쪽 아래가 빠짐</option><option value="bl">ㄴ자 · 왼쪽 아래가 빠짐</option><option value="u">ㄷ자 · 위쪽 가운데가 들어감</option><option value="t">凸자 · 위 양쪽 모서리가 빠짐</option></select><button data-add="part" title="한 번만 누르면 책상 크기에 맞춰, 서로 마주치는 자리에 자동으로 놓입니다">+ 파티션</button><button data-add="box">+ 직접 입력</button>
       </div>      <div class="src"><button data-src="kw" class="on">광일체어 (1,298)</button><button data-src="all">나라장터 전체 가구</button></div>
       <div class="qrow"><input id="q" placeholder="검색: 모델명, 품명, 크기(예: 1800), 식별번호"><button id="qGo" style="display:none">검색</button></div>
       <select id="cat"></select>
@@ -260,6 +260,7 @@
     <li>맨 위 <b>방 이름</b>, <b>가로·세로(mm)</b>를 적으세요. 처음 화면의 "특별 보좌관실"은 예시입니다.</li>
     <li>빈 방에서 시작하려면 <b>새 방</b>을 누르세요. 놓여 있던 가구가 모두 지워집니다(실수로 눌렀으면 <b>↶ 되돌리기</b>).</li>
     <li>오른쪽 위 <b>+ 출입문 · + 창문 · + 기둥 · + 파티션 · + 직접 입력</b>으로 방 구조와 제작 가구를 넣습니다. 선택하면 가로·깊이·높이를 고칠 수 있어요.</li>
+    <li><b>네모가 아닌 방</b>: <b>방 모양 고르기</b>에서 ㄱ자·ㄴ자·ㄷ자·凸자를 고르면 바로 그 모양이 됩니다. 더 다양한 모양은 <b>+ 꺾인 곳</b>을 눌러 &quot;방에서 빼는 곳&quot;을 원하는 만큼 넣으세요. 끌어서 벽이나 모서리에 붙이고, 누르면 가로·세로를 고칠 수 있습니다. 빠진 곳에 걸리는 가구는 붙어 있는 것끼리 묶어서 방 안 가장 가까운 빈자리로 저절로 옮겨지고(그 벽에 있던 문·창은 직접 옮겨 주세요), 3D에서도 벽이 그 모양대로 서며, 자동 배치도 그 자리를 피해 갑니다. 방 가로·세로에는 가장 긴 쪽 길이를 넣으세요.</li>
     <li><b>파티션은 한 번만 누르시면 자동 세팅됩니다.</b> 책상을 먼저 놓은 뒤 <b>+ 파티션</b>을 누르면 서로 눈이 마주치는 자리에 알아서 놓입니다. 앉아서 바라보는 쪽에 다른 자리가 있으면 책상 길이만큼, 바로 옆에 다른 자리가 있으면 책상 깊이만큼 놓습니다. 책상 하나를 선택하고 누르면 그 책상에만 놓습니다. 더 가릴 곳이 없으면 낱개 파티션(1200)이 들어갑니다. 파티션은 <b>60T 일반형 규격</b>(폭 600·700·800·1000·1200, 높이 960·1160·1360·1560·1760)으로 놓이며, 책상 길이에 맞춰 규격 폭을 이어 붙입니다(예: 1800 = 1000 + 800). 파티션을 누르면 폭과 높이를 규격 중에서 고를 수 있고, 물품 목록에 모델명(KTT-폭높이)이 나옵니다.</li>
   </ul>
   <h4>2. 가구 넣기</h4>
@@ -416,7 +417,50 @@ var IMGS = {"26313972":"/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAkGBwgHBgkIBwgKCgkLDRYP
   function fw(o) { return o.r % 180 ? o.d : o.w; }
   function fh(o) { return o.r % 180 ? o.w : o.d; }
   function rect(o) { var a = fw(o) / 2, b = fh(o) / 2; return { l:o.x - a, r:o.x + a, t:o.y - b, b:o.y + b }; }
-  function isRoomPart(o) { return o.k === 'door' || o.k === 'win' || o.k === 'col'; }
+  function isRoomPart(o) { return o.k === 'door' || o.k === 'win' || o.k === 'col' || o.k === 'cut'; }
+  // 꺾인 곳(방에서 빼는 곳): 흰 바탕으로 지우고, 방 안쪽에 닿는 변에는 벽을 그린다. 여러 개를 넣어 ㄱ·ㄴ·ㄷ·凸 같은 모양을 만든다
+  // 꺾인 곳(방 밖)에 걸린 가구는 방 안 가장 가까운 빈자리로 옮긴다. 책상·보조책상·서랍·의자·파티션처럼 붙어 있는 것은 한 묶음으로 같이 옮김.
+  // 옮긴 개수를 돌려줌. 자리가 없어 못 옮긴 것은 그대로 둠
+  function evictCuts() {
+    var cuts = S.o.filter(function (o) { return o.k === 'cut'; }).map(rect); if (!cuts.length) return 0;
+    var items = S.o.filter(function (o) { return (o.k === 'p' && P[o.id]) || o.k === 'box'; });
+    function hit(a, b, m) { return Math.min(a.r, b.r) - Math.max(a.l, b.l) > m && Math.min(a.b, b.b) - Math.max(a.t, b.t) > m; }
+    var gid = items.map(function (o, i) { return i; }), R = items.map(rect), i, j;
+    function root(x) { while (gid[x] !== x) x = gid[x]; return x; }
+    for (i = 0; i < items.length; i++) for (j = i + 1; j < items.length; j++) if (hit(R[i], R[j], -60)) gid[root(i)] = root(j);   // 60mm 안에 붙은 것끼리 한 묶음
+    var moved = 0, done = {};
+    items.forEach(function (o, k) {
+      var g = root(k); if (done[g]) return;
+      var mem = []; items.forEach(function (q, m) { if (root(m) === g) mem.push(m); });
+      if (!mem.some(function (m) { return cuts.some(function (c) { return hit(R[m], c, 5); }); })) return;
+      done[g] = 1;
+      var fixed = S.o.filter(function (q) { return q.k === 'col' || q.k === 'cut'; }).map(rect).concat(items.map(function (q, m) { return mem.indexOf(m) < 0 ? R[m] : null; }).filter(Boolean));
+      var best = null, dx, dy;
+      for (dy = -S.D; dy <= S.D; dy += 100) for (dx = -S.W; dx <= S.W; dx += 100) {
+        var cost = Math.abs(dx) + Math.abs(dy); if (best && cost >= best[2]) continue;
+        var ok = mem.every(function (m) { var a = { l:R[m].l + dx, r:R[m].r + dx, t:R[m].t + dy, b:R[m].b + dy }; return a.l >= -1 && a.t >= -1 && a.r <= S.W + 1 && a.b <= S.D + 1 && !fixed.some(function (q) { return hit(a, q, 1); }); });
+        if (ok) best = [dx, dy, cost];
+      }
+      if (!best) return;
+      mem.forEach(function (m) { items[m].x += best[0]; items[m].y += best[1]; R[m] = rect(items[m]); moved++; });
+    });
+    return moved;
+  }
+  function drawCuts(g, objs, W, D) {
+    objs.forEach(function (o) {
+      if (o.k !== 'cut') return;
+      var a = rect(o), l = Math.max(0, a.l), r = Math.min(W, a.r), t = Math.max(0, a.t), b = Math.min(D, a.b);
+      if (r - l < 10 || b - t < 10) return;
+      var L = l <= 1, R = r >= W - 1, T = t <= 1, Bm = b >= D - 1, k = 120, wc = '#2b3640';
+      var x0 = L ? -130 : l, x1 = R ? W + 130 : r, y0 = T ? -130 : t, y1 = Bm ? D + 130 : b;
+      el('rect', { x:x0, y:y0, width:x1 - x0, height:y1 - y0, fill:'#fff', 'pointer-events':'none' }, g);
+      var vy0 = T ? -k : t, vy1 = Bm ? D + k : b, hx0 = L ? -k : l, hx1 = R ? W + k : r, wg = el('g', { fill:wc, 'pointer-events':'none' }, g);
+      if (!L) el('rect', { x:l, y:vy0, width:k, height:vy1 - vy0 }, wg);
+      if (!R) el('rect', { x:r - k, y:vy0, width:k, height:vy1 - vy0 }, wg);
+      if (!T) el('rect', { x:hx0, y:t, width:hx1 - hx0, height:k }, wg);
+      if (!Bm) el('rect', { x:hx0, y:b - k, width:hx1 - hx0, height:k }, wg);
+    });
+  }
 
   // ---------- 번호(같은 제품 = 같은 번호) ----------
   function keys() {
@@ -451,6 +495,12 @@ var IMGS = {"26313972":"/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAkGBwgHBgkIBwgKCgkLDRYP
       el('path', { d:'M' + x0 + ',' + y0 + ' A' + w + ',' + d + ' 0 0 1 ' + (-x0) + ',' + (-y0), fill:'none', stroke:'#2b3640', 'stroke-width':14, 'stroke-dasharray':'50 40' }, t);
       el('line', { x1:x0, y1:-y0 + 60, x2:-x0, y2:-y0 + 60, stroke:'#fbfbf9', 'stroke-width':122 }, t);
       if (o.u === sel) el('rect', { x:x0, y:y0, width:w, height:d, fill:'none', stroke:stroke, 'stroke-width':14, 'stroke-dasharray':'60 40' }, t);
+      return;
+    }
+    if (o.k === 'cut') {   // 모양은 drawCuts 가 그림. 여기서는 잡을 수 있는 투명 칸 + 크기 글자 + 선택 표시
+      el('rect', { x:x0, y:y0, width:w, height:d, fill:'rgba(0,0,0,0.001)' }, t);
+      if (o.u === sel) el('rect', { x:x0, y:y0, width:w, height:d, fill:'rgba(36,86,200,0.08)', stroke:stroke, 'stroke-width':18, 'stroke-dasharray':'70 45' }, t);
+      if (Math.min(w, d) > 500) { var ct = el('text', { x:o.x, y:o.y + 40, 'font-size':120, 'font-weight':700, fill:'#8a96a3', 'text-anchor':'middle' }, g); ct.textContent = '방 밖 ' + fmt(fw(o)) + ' × ' + fmt(fh(o)); }
       return;
     }
     if (o.k === 'win') {
@@ -526,6 +576,7 @@ var IMGS = {"26313972":"/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAkGBwgHBgkIBwgKCgkLDRYP
     for (var gx = 500; gx < W; gx += 500) el('line', { x1:gx, y1:0, x2:gx, y2:D }, grid);
     for (var gy = 500; gy < D; gy += 500) el('line', { x1:0, y1:gy, x2:W, y2:gy }, grid);
     el('rect', { x:-60, y:-60, width:W + 120, height:D + 120, fill:'none', stroke:'#2b3640', 'stroke-width':120 }, svg);
+    drawCuts(svg, S.o, W, D);
     // 치수
     var dm = el('g', { stroke:'#c0392b', 'stroke-width':14, fill:'none' }, svg), off = fs * 2.6;
     el('path', { d:'M0,' + (-off) + ' H' + W + ' M0,' + (-off - 70) + ' v140 M' + W + ',' + (-off - 70) + ' v140' }, dm);
@@ -534,7 +585,7 @@ var IMGS = {"26313972":"/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAkGBwgHBgkIBwgKCgkLDRYP
     var t2 = el('text', { transform:'translate(' + (-off - fs * 0.35) + ',' + D / 2 + ') rotate(-90)', 'font-size':fs, 'font-weight':700, fill:'#c0392b', 'text-anchor':'middle' }, svg); t2.textContent = fmt(D);
     var km = keys();
     var order = S.o.slice().sort(function (a, b) { return lay(a) - lay(b); });
-    function lay(o) { if (o.u === sel) return 9; if (o.k === 'win') return 1; if (o.k === 'p' && kindOf(P[o.id].cat) === 'chair') return 6; if (o.k === 'p' && /서랍/.test(P[o.id].cat)) return 4; return 3; }
+    function lay(o) { if (o.k === 'cut') return 0; if (o.u === sel) return 9; if (o.k === 'win') return 1; if (o.k === 'p' && kindOf(P[o.id].cat) === 'chair') return 6; if (o.k === 'p' && /서랍/.test(P[o.id].cat)) return 4; return 3; }
     FRONT = document.createElementNS(NS, 'g'); FRONT.setAttribute('pointer-events', 'none');
     order.forEach(function (o) { var g = el('g', { class:'obj', 'data-u':o.u }, svg); drawObj(o, g, km); });
     svg.appendChild(FRONT); FRONT = null;
@@ -629,6 +680,7 @@ var IMGS = {"26313972":"/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAkGBwgHBgkIBwgKCgkLDRYP
         el('rect', { x:-120, y:ly - lfs, width:d.W + 240, height:d.D + 120 - ly + lfs, fill:'rgba(0,0,0,0.001)' }, ag);
         el('rect', { x:0, y:0, width:d.W, height:d.D, fill:'#f1f3f5' }, ag);
         el('rect', { x:-60, y:-60, width:d.W + 120, height:d.D + 120, fill:'none', stroke:'#2b3640', 'stroke-width':120 }, ag);
+        drawCuts(ag, d.o, d.W, d.D);
         var m2 = {}, n2 = 0;
         d.o.forEach(function (o) { var key = o.k === 'p' ? o.id : (o.k === 'box' ? 'b:' + o.name + ':' + o.w + 'x' + o.d + 'x' + o.h : null); if (key && !(key in m2)) m2[key] = ++n2; });
         var inner = el('g', { 'pointer-events':'none' }, ag);
@@ -753,6 +805,7 @@ var IMGS = {"26313972":"/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAkGBwgHBgkIBwgKCgkLDRYP
       drag = null; draw(); return;
     }
     if (drag && drag.grp) { if (!drag.moved) hist.pop(); drag = null; draw(); return; }
+    if (drag && drag.o && drag.moved && drag.o.k === 'cut') { var ev2 = evictCuts(); drag = null; draw(); if (ev2) toast('빠진 곳에 걸린 가구 ' + ev2 + '개를 방 안으로 옮겼습니다'); return; }
     if (drag && drag.o && !drag.moved) hist.pop(); else if (drag && drag.o && !drag.free && autoFace(drag.o)) draw(); drag = null; posBar();
   }
   window.addEventListener('resize', function () { posBar(); });
@@ -803,7 +856,7 @@ var IMGS = {"26313972":"/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAkGBwgHBgkIBwgKCgkLDRYP
     else if (ev.key === 'd' || ev.key === 'D' || ev.key === 'ㅇ') { dup(o); }
     else if (ev.key === 'Escape') { sel = null; draw(); }
   });
-  function rotate(o) { commit(); o.r = (o.r + 90) % 360; o.mr = 1; draw(); }   // 손으로 돌린 것은 자동 맞춤이 건드리지 않음
+  function rotate(o) { commit(); o.r = (o.r + 90) % 360; o.mr = 1; if (o.k === 'cut') evictCuts(); draw(); }   // 손으로 돌린 것은 자동 맞춤이 건드리지 않음
   function remove(o) { commit(); S.o = S.o.filter(function (x) { return x !== o; }); sel = null; draw(); }
   function dup(o) {
     commit(); var c = Object.assign({}, o); c.u = uidN++;
@@ -1154,9 +1207,10 @@ var IMGS = {"26313972":"/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAkGBwgHBgkIBwgKCgkLDRYP
     var pad = 200, s = el('svg', { viewBox:[-pad, -pad, S.W + pad * 2, S.D + pad * 2].join(' '), width:'100%', height:'300' });
     s.style.cssText = 'display:block;background:#fff;border:1px solid #d9e0e7;border-radius:8px';
     el('rect', { x:0, y:0, width:S.W, height:S.D, fill:'#fbfbf9', stroke:'#1f2933', 'stroke-width':110 }, s);
+    drawCuts(s, S.o, S.W, S.D);
     S.o.forEach(function (o) {
       var ps = L.pos[o.u] || { x:o.x, y:o.y, r:o.r };
-      if (ps.x > S.W || ps.y > S.D || isPartO(o)) return;   // 파티션은 고른 뒤 새 배치에 맞춰 다시 놓임
+      if (ps.x > S.W || ps.y > S.D || isPartO(o) || o.k === 'cut') return;   // 파티션은 고른 뒤 새 배치에 맞춰 다시 놓임
       var g = el('g', { transform:'translate(' + ps.x + ',' + ps.y + ') rotate(' + ps.r + ')' }, s), x0 = -o.w / 2, y0 = -o.d / 2, fk = faceKind(o), fill = '#dfe5ea';
       if (o.k === 'door') { el('rect', { x:x0, y:y0, width:o.w, height:o.d, fill:'#fff', stroke:'#8fa3b5', 'stroke-width':20, 'stroke-dasharray':'60 50' }, g); return; }
       if (o.k === 'win') { el('rect', { x:x0, y:y0 - 40, width:o.w, height:o.d + 80, fill:'#8ec5ff' }, g); return; }
@@ -1439,12 +1493,27 @@ var IMGS = {"26313972":"/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAkGBwgHBgkIBwgKCgkLDRYP
     if (kind === 'door') { o.w = 900; o.d = 900; o.h = 2050; o.x = 1000; o.y = S.D - 450; }
     if (kind === 'win') { o.w = 1800; o.d = 100; o.h = 1200; o.x = S.W / 2; o.y = -50; }
     if (kind === 'col') { o.w = 400; o.d = 400; o.h = 2400; o.x = 200; o.y = 200; }
+    if (kind === 'cut') { o.w = Math.max(500, Math.round(S.W * 0.35 / 100) * 100); o.d = Math.max(500, Math.round(S.D * 0.35 / 100) * 100); o.h = 2400; o.x = S.W - o.w / 2; o.y = o.d / 2; toast('방에서 빼는 곳을 넣었습니다. 끌어서 옮기고, 눌러서 가로·세로를 고치세요. 여러 개를 넣어 다양한 모양을 만들 수 있습니다'); }
     if (kind === 'part') { o.k = 'box'; o.name = '파티션'; o.w = 1200; o.d = 60; o.h = 1560; var s = freeSpot(1200, 60); o.x = s[0]; o.y = s[1]; }
     if (kind === 'box') { o.name = '제작 가구'; o.w = 800; o.d = 400; o.h = 750; var s2 = freeSpot(800, 400); o.x = s2[0]; o.y = s2[1]; }
     if (at) { o.x = at.x; o.y = at.y; }
-    S.o.push(o); sel = o.u; draw();
+    S.o.push(o); if (o.k === 'cut') evictCuts(); sel = o.u; draw();
   }
   Array.prototype.forEach.call(document.querySelectorAll('[data-add]'), function (b) { b.onclick = function () { addPart(b.getAttribute('data-add')); }; });
+  document.getElementById('shapeSel').onchange = function () {   // 자주 쓰는 방 모양
+    var v = this.value; this.value = ''; if (!v) return;
+    commit(); S.o = S.o.filter(function (o) { return o.k !== 'cut'; });
+    var W = S.W, D = S.D, cw = Math.max(500, Math.round(W * 0.35 / 100) * 100), cd = Math.max(500, Math.round(D * 0.35 / 100) * 100), sw = Math.max(500, Math.round(W * 0.25 / 100) * 100);
+    function mk(x, y, w, d) { S.o.push({ u:uidN++, k:'cut', r:0, x:x, y:y, w:w, d:d, h:2400 }); }
+    if (v === 'tr') mk(W - cw / 2, cd / 2, cw, cd);
+    if (v === 'tl') mk(cw / 2, cd / 2, cw, cd);
+    if (v === 'br') mk(W - cw / 2, D - cd / 2, cw, cd);
+    if (v === 'bl') mk(cw / 2, D - cd / 2, cw, cd);
+    if (v === 'u') mk(W / 2, cd / 2, cw, cd);
+    if (v === 't') { mk(sw / 2, cd / 2, sw, cd); mk(W - sw / 2, cd / 2, sw, cd); }
+    var mvd = evictCuts(); sel = null; multi = []; draw();
+    toast(v === 'rect' ? '네모난 방으로 되돌렸습니다' : '방 모양을 바꿨습니다.' + (mvd ? ' 빠진 곳에 걸린 가구 ' + mvd + '개는 방 안으로 옮겼습니다.' : '') + ' 빠진 곳은 끌어 옮기거나 눌러서 크기를 고칠 수 있습니다. 그 벽에 있던 문·창은 직접 옮겨 주세요');
+  };
   svg.addEventListener('dragover', function (ev) { ev.preventDefault(); svg.classList.add('drop'); });
   svg.addEventListener('dragleave', function () { svg.classList.remove('drop'); });
   svg.addEventListener('drop', function (ev) { ev.preventDefault(); svg.classList.remove('drop'); var id = ev.dataTransfer.getData('text/plain'); if (P[id]) addProduct(id, pt(ev)); });
@@ -1514,7 +1583,7 @@ var IMGS = {"26313972":"/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAkGBwgHBgkIBwgKCgkLDRYP
       r2 += num('fW', '가로', o.w) + num('fD', '깊이', o.d) + num('fH', '높이', o.h);
       if (o.w !== p.w || o.d !== p.d || o.h !== p.h) r2 += '<button id="fReset" title="나라장터 규격 ' + p.w + '×' + p.d + '×' + p.h + '">원래 크기</button>';
     } else {
-      var nm = { door:'출입문', win:'창문', col:'기둥', box:'' }[o.k];
+      var nm = { door:'출입문', win:'창문', col:'기둥', cut:'꺾인 곳 (방에서 빼는 곳)', box:'' }[o.k];
       if (isPartO(o)) {
         var psel = function (id, lab, arr, v) { return '<label>' + lab + ' <select id="' + id + '">' + (arr.indexOf(v) < 0 ? '<option value="' + v + '" selected>' + v + ' (비규격)</option>' : '') + arr.map(function (x) { return '<option value="' + x + '"' + (x === v ? ' selected' : '') + '>' + x + '</option>'; }).join('') + '</select></label>'; };
         r2 += '<span class="nm"><b>파티션</b> <small>60T 일반형 · ' + (partModel(o) || '비규격') + '</small></span>' + psel('pW', '폭', PARTW, o.w) + psel('pH', '높이', PARTH, o.h);
@@ -1523,8 +1592,8 @@ var IMGS = {"26313972":"/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAkGBwgHBgkIBwgKCgkLDRYP
       if (o.k === 'box') r2 += '<label>이름 <input type="text" id="fName" value="' + esc(o.name) + '"></label>';
       else r2 += '<span class="nm"><b>' + nm + '</b></span>';
       r2 += num('fW', o.k === 'door' ? '문 폭' : '가로', o.w);
-      if (o.k !== 'door') r2 += num('fD', o.k === 'win' ? '두께' : '깊이', o.d);
-      if (o.k !== 'win' && o.k !== 'door') r2 += num('fH', '높이', o.h);
+      if (o.k !== 'door') r2 += num('fD', o.k === 'win' ? '두께' : o.k === 'cut' ? '세로' : '깊이', o.d);
+      if (o.k !== 'win' && o.k !== 'door' && o.k !== 'cut') r2 += num('fH', '높이', o.h);
       }
     }
     fbar.innerHTML = '<div class="r">' + r1 + '</div><div class="r r2">' + r2 + '</div>';
@@ -1545,7 +1614,7 @@ var IMGS = {"26313972":"/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAkGBwgHBgkIBwgKCgkLDRYP
     if (rs) rs.onclick = function () { commit(); o.w = p.w; o.d = p.d; o.h = p.h; draw(); };
     [['fW', 'w'], ['fD', 'd'], ['fH', 'h'], ['fName', 'name']].forEach(function (f) {
       var inp = document.getElementById(f[0]); if (!inp) return;
-      inp.onchange = function () { commit(); o[f[1]] = f[1] === 'name' ? (inp.value.trim() || '제작 가구') : Math.max(10, Math.round(+inp.value || 10)); if (o.k === 'door' && f[1] === 'w') o.d = o.w; draw(); };
+      inp.onchange = function () { commit(); o[f[1]] = f[1] === 'name' ? (inp.value.trim() || '제작 가구') : Math.max(10, Math.round(+inp.value || 10)); if (o.k === 'door' && f[1] === 'w') o.d = o.w; if (o.k === 'cut') evictCuts(); draw(); };
       inp.onkeydown = function (e) { e.stopPropagation(); if (e.key === 'Enter') inp.blur(); };
     });
     if (focusId && document.getElementById(focusId)) { var fe = document.getElementById(focusId); fe.focus(); if (fe.select) fe.select(); }
@@ -1768,7 +1837,7 @@ var IMGS = {"26313972":"/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAkGBwgHBgkIBwgKCgkLDRYP
       chair:M(0x2b3036, 0.9), fchair:M(0x5d6874, 0.86), dark:M(0x23272b, 0.82), part:M(0x4f7acb, 0.94), alu:M(0xcfd6dc, 0.48, 0.38), box:M(0xbac7d2, 0.88),
       door:M(0xb88a57, 0.7), glass:new T.MeshStandardMaterial({ color:0xc4dde9, roughness:0.18, emissive:0x8fb8d3, emissiveIntensity:0.12, transparent:true, opacity:0.72 }), bed:M(0xd4e0ea, 0.95),
       wglass:new T.MeshStandardMaterial({ color:0x7fc0ee, roughness:0.15, emissive:0x4aa3e0, emissiveIntensity:0.35, transparent:true, opacity:0.88 }), wframe:M(0x39424e, 0.6),
-      pframe:M(0xf2f2ef, 0.6), ptileA:M(0x5d6a66, 0.95), ptileB:M(0xd8cdc2, 0.9) };
+      out:M(0xdfe3e8, 1), pframe:M(0xf2f2ef, 0.6), ptileA:M(0x5d6a66, 0.95), ptileB:M(0xd8cdc2, 0.9) };
     var walls = [], PH = {};
     function photo(id) {   // 제품 사진 → 앞면 그림 + 몸통 색 (무료, 브라우저 안에서)
       if (PH[id]) return PH[id];
@@ -2088,6 +2157,7 @@ var IMGS = {"26313972":"/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAkGBwgHBgkIBwgKCgkLDRYP
       var g = new T.Group(), w = o.w, d = o.d, h = o.h || 700, x = -w / 2, y = -d / 2;
       if (o.k === 'box') { if (/파티션/.test(o.name)) partPanel(g, x, y, w, d, h); else B(g, x, y, w, d, 0, h, mat.box); }
       else if (o.k === 'col') B(g, x, y, w, d, 0, 2400, mat.col);
+      else if (o.k === 'cut') { /* 벽은 build 에서 그림 */ }
       else if (o.k === 'door') {   // 닫힌 문: 벽 면(평면에서 문틀 쪽 = 아래 변)에 붙임
         var fy = -y - 50;
         B(g, x - 60, fy - 10, 60, 60, 0, 2110, mat.alu); B(g, -x, fy - 10, 60, 60, 0, 2110, mat.alu); B(g, x - 60, fy - 10, w + 120, 60, 2050, 60, mat.alu);
@@ -2182,8 +2252,23 @@ var IMGS = {"26313972":"/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAkGBwgHBgkIBwgKCgkLDRYP
       var disposed=new Set(); while (root.children.length) { var c = root.children[0]; root.remove(c); c.traverse(function (m) { if (m.geometry && !disposed.has(m.geometry)) {disposed.add(m.geometry);m.geometry.dispose();} }); }
       geomCache.clear(); walls = [];
       var W = S.W, D = S.D, f = B(root, -600, -600, W + 1200, D + 1200, -20, 20, mat.floor); f.castShadow = false; mat.floor.map.repeat.set((W + 1200) / 600, (D + 1200) / 600);
-      [[0, -100, W, 100, 0, -1], [0, D, W, 100, 0, 1], [-100, -100, 100, D + 200, -1, 0], [W, -100, 100, D + 200, 1, 0]].forEach(function (a) {
-        var m = B(root, a[0], a[1], a[2], a[3], 0, 2400, mat.wall); m.castShadow = false; m.userData.n = [a[4], a[5]]; walls.push(m);
+      // 벽: 꺾인 곳(방에서 빼는 곳)이 닿은 바깥벽은 그만큼 끊고, 꺾인 곳의 방 안쪽 변에 벽을 세운다
+      var cuts = S.o.filter(function (o) { return o.k === 'cut'; }).map(function (o) { var a = rect(o); return { l:Math.max(0, a.l), r:Math.min(W, a.r), t:Math.max(0, a.t), b:Math.min(D, a.b) }; }).filter(function (c) { return c.r - c.l > 10 && c.b - c.t > 10; });
+      function segs(len, list) { var res = [[0, len]]; list.forEach(function (c) { var nx = []; res.forEach(function (s) { if (c[1] <= s[0] || c[0] >= s[1]) { nx.push(s); return; } if (c[0] > s[0]) nx.push([s[0], c[0]]); if (c[1] < s[1]) nx.push([c[1], s[1]]); }); res = nx; }); return res; }
+      function wl(x, y, w, d, nx, ny) { if (w < 1 || d < 1) return; var m = B(root, x, y, w, d, 0, 2400, mat.wall); m.castShadow = false; m.userData.n = [nx, ny]; walls.push(m); }
+      segs(W, cuts.filter(function (c) { return c.t <= 1; }).map(function (c) { return [c.l, c.r]; })).forEach(function (s) { wl(s[0], -100, s[1] - s[0], 100, 0, -1); });
+      segs(W, cuts.filter(function (c) { return c.b >= D - 1; }).map(function (c) { return [c.l, c.r]; })).forEach(function (s) { wl(s[0], D, s[1] - s[0], 100, 0, 1); });
+      function vseg(s) { var a = s[0] <= 0 ? -100 : s[0], b = s[1] >= D ? D + 100 : s[1]; return [a, b - a]; }
+      segs(D, cuts.filter(function (c) { return c.l <= 1; }).map(function (c) { return [c.t, c.b]; })).forEach(function (s) { var q = vseg(s); wl(-100, q[0], 100, q[1], -1, 0); });
+      segs(D, cuts.filter(function (c) { return c.r >= W - 1; }).map(function (c) { return [c.t, c.b]; })).forEach(function (s) { var q = vseg(s); wl(W, q[0], 100, q[1], 1, 0); });
+      cuts.forEach(function (c) {
+        var L = c.l <= 1, R = c.r >= W - 1, Tp = c.t <= 1, Bm = c.b >= D - 1, y0 = Tp ? -100 : c.t, y1 = Bm ? D + 100 : c.b, x0 = L ? -100 : c.l, x1 = R ? W + 100 : c.r;
+        if (!L) wl(c.l, y0, 100, y1 - y0, 1, 0);
+        if (!R) wl(c.r - 100, y0, 100, y1 - y0, -1, 0);
+        if (!Tp) wl(x0, c.t, x1 - x0, 100, 0, 1);
+        if (!Bm) wl(x0, c.b - 100, x1 - x0, 100, 0, -1);
+        var ex0 = L ? -600 : c.l, ex1 = R ? W + 600 : c.r, ey0 = Tp ? -600 : c.t, ey1 = Bm ? D + 600 : c.b;   // 방 밖 바닥은 밋밋한 회색으로 덮어 방 바닥과 구분
+        var sl = new T.Mesh(new T.BoxGeometry((ex1 - ex0) / 1000, 0.006, (ey1 - ey0) / 1000), mat.out); sl.position.set((ex0 + ex1) / 2000, 0.003, (ey0 + ey1) / 2000); sl.receiveShadow = true; root.add(sl);
       });
       S.o.forEach(function (o) { if (o.k === 'p' && !P[o.id]) return; var g = furn(o); root.add(g); if (o.k === 'win') { g.userData.n = o.y < D / 2 ? [0, -1] : [0, 1]; if (Math.abs(o.x) < 200 || Math.abs(o.x - W) < 200) g.userData.n = [o.x < W / 2 ? -1 : 1, 0]; walls.push(g); }
         if (o.k === 'door') { var rr = ((o.r % 360) + 360) % 360, nx = Math.round(-Math.sin(rr * Math.PI / 180)), ny = Math.round(Math.cos(rr * Math.PI / 180)); g.userData.n = [nx, ny]; walls.push(g); } });
