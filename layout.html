@@ -209,6 +209,7 @@
     <div class="card" id="selCard"><span id="docInfo" title="불러온 작업 파일 이름과 저장한 날짜"></span><div id="sel"></div></div>
     <div class="card">
       <div class="printOnly"><h2 id="pTitle"></h2><p class="legend" id="pMeta"></p></div>
+      <div id="planTabs" class="noprint" style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 0 8px"></div>
       <div id="planBox"><svg id="plan" xmlns="http://www.w3.org/2000/svg"></svg><div id="fbar"></div></div>
       <p class="legend noprint">가구 끌어서 옮기기 · 오른쪽 목록에서 누르거나 끌어다 놓기 · 선택 후 <b>R</b> 회전, <b>Delete</b> 삭제, <b>D</b> 복제, 화살표 10mm(Shift 100mm) 이동 · 벽·다른 가구 모서리에 자동으로 붙음 · 휠로 확대/축소 · <b>빈 곳을 끌면 네모 안의 가구를 한꺼번에 선택</b>(함께 옮기기·회전·삭제), Shift+클릭으로 하나씩 더 고르기 · 화면 이동은 휠 버튼이나 오른쪽 버튼으로 끌기 · <b>초록 숫자</b> = 선택한 가구와 벽·가구 사이 거리</p>
     </div>
@@ -276,7 +277,8 @@
     <li><b>📏 치수 넣기 / 빼기</b>: 평면도의 가구마다 가로·깊이 치수(mm, 파란 숫자)와 벽에서 가구까지, 가구에서 가구까지(책상과 책상 사이 등)의 거리(초록 숫자)가 기본으로 보입니다. 위쪽 <b>치수 빼기</b>를 누르면 숨겨지고, 다시 누르면 나옵니다. 보이는 채로 인쇄하면 인쇄에도 나옵니다.</li>
     <li><b>✨ 자동 배치</b>: 방 크기와 문·창문을 먼저 잡고, 들어갈 가구를 오른쪽 목록에서 모두 눌러 넣은 뒤(자리는 아무 데나) 누르면 배치 샘플이 여러 개 나옵니다. 마음에 드는 것을 누르면 그대로 놓이고, 끌어서 다듬으면 됩니다. 싫으면 <b>↶ 되돌리기</b>.</li>
     <li><b style="color:#0b7a3e">초록 숫자</b>는 선택한 가구와 벽·가구 사이 거리(통로 폭)입니다.</li>
-    <li><b>여러 개 한꺼번에</b>: 빈 곳에서 마우스를 끌면 네모가 생기고, 그 안에 걸린 가구가 모두 선택됩니다. 선택된 것 중 하나를 끌면 함께 움직이고, 위에 뜨는 <b>함께 회전</b>을 누르면 묶음 전체가 방향을 바꿉니다. Shift를 누른 채 가구를 누르면 하나씩 더 고르거나 뺄 수 있습니다.</li>
+    <li><b>1안·2안 비교</b>: 평면도 위의 <b>+ 지금 배치를 복사해 2안 만들기</b>를 누르면 방·문·창·가구가 통째로 복사된 2안이 생깁니다. 2안에서 방향이나 배치를 바꿔도 1안은 그대로이고, <b>1안·2안</b> 버튼으로 오가며 비교합니다(4안까지). <b>1안이나 2안을 누르면 그 안의 평면도·3D·물품 목록이 함께 바뀌고, 인쇄·PDF도 누른 안의 자료로 나옵니다.</b> (인쇄에 담아 둔 3D 그림은 다른 안으로 넘어가면 비워지므로, 그 안에서 다시 담으세요.) 작업 저장을 하면 모든 안이 함께 저장됩니다.</li>
+    <li><b>여러 개 한꺼번에</b>: 빈 곳에서 마우스를 끌면 네모가 생기고, 그 안에 걸린 가구가 모두 선택됩니다. 선택된 것 중 하나를 끌면 함께 움직이고, 위에 뜨는 <b>함께 회전</b>을 누르면 묶음 전체가 방향을 바꿉니다. <b>함께 복제</b>를 누르면 고른 것 전체가 옆 빈자리에 하나 더 생기므로, 한 자리를 만들어 놓고 복제 → 이동 → 회전으로 같은 자리를 빠르게 늘릴 수 있습니다. Shift를 누른 채 가구를 누르면 하나씩 더 고르거나 뺄 수 있습니다.</li>
     <li>마우스 휠로 확대·축소, 휠 버튼이나 오른쪽 버튼으로 끌면(또는 스페이스바를 누른 채 끌면) 화면 이동, 빈 곳을 두 번 누르면 원래 크기로 돌아옵니다. 휴대폰·태블릿에서는 손가락으로 끌면 화면이 움직입니다.</li>
   </ul>
   <h4>4. 메모 사진으로 한 번에 배치</h4>
@@ -374,10 +376,38 @@ var IMGS = {"26313972":"/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAkGBwgHBgkIBwgKCgkLDRYP
     st.o = st.o.filter(function (o) { return o.k !== 'p' || P[o.id]; });
     return st;
   }
-  function snapshot() { return JSON.stringify({ name:S.name, W:S.W, D:S.D, file:S.file || '', saved:S.saved || '', o:S.o.map(function (o) { var c = Object.assign({}, o); delete c.u; return c; }) }); }
+  function curData() { return { W:S.W, D:S.D, o:S.o.map(function (o) { var c = Object.assign({}, o); delete c.u; return c; }) }; }
+  function snapshot() { var d = curData(), st = { name:S.name, W:d.W, D:d.D, file:S.file || '', saved:S.saved || '', o:d.o }; if (S.alts && S.alts.length > 1) { st.alts = S.alts; st.cur = S.cur; } return JSON.stringify(st); }
+  // ---------- 1안·2안 (방까지 통째로 복사해 두고 비교) : S.alts = 안 목록(지금 보는 칸은 null), S.cur = 지금 보는 안 ----------
+  function planFix() { if (!S.alts || !(S.alts.length > 1)) { delete S.alts; delete S.cur; return; } if (!(S.cur >= 0 && S.cur < S.alts.length)) S.cur = 0; S.alts[S.cur] = null; }
+  function planShow(d) { var st = norm({ o:JSON.parse(JSON.stringify(d.o)) }); S.W = d.W; S.D = d.D; S.o = st.o; sel = null; multi = []; if (SHOTS && SHOTS.length) { SHOTS.length = 0; renderShots(); } syncRoomInputs(); fitView(); draw(); }
+  function planGo(i) { if (!S.alts || i === S.cur || !S.alts[i]) return; commit(); S.alts[S.cur] = curData(); var d = S.alts[i]; S.alts[i] = null; S.cur = i; planShow(d); }
+  function planAdd() {
+    commit(); if (!S.alts) { S.alts = [null]; S.cur = 0; }
+    if (S.alts.length >= 4) { hist.pop(); toast('안은 4개까지 만들 수 있습니다'); return; }
+    S.alts[S.cur] = curData(); S.alts.push(null); S.cur = S.alts.length - 1; sel = null; multi = []; draw();
+    toast('지금 배치를 방까지 통째로 복사해 ' + (S.cur + 1) + '안을 만들었습니다. 여기서 바꿔도 다른 안은 그대로입니다');
+  }
+  function planDel() {
+    if (!S.alts || S.alts.length < 2) return; commit();
+    var was = S.cur + 1; S.alts.splice(S.cur, 1); S.cur = Math.min(S.cur, S.alts.length - 1);
+    var d = S.alts[S.cur]; S.alts[S.cur] = null; planFix(); planShow(d); toast(was + '안을 지웠습니다. 되돌리기로 살릴 수 있습니다');
+  }
+  function renderTabs() {
+    var box = document.getElementById('planTabs'); if (!box) return;
+    var cnt = S.alts ? S.alts.length : 1, cur = S.alts ? S.cur : 0, i;
+    var bs = 'font:inherit;font-weight:700;min-width:64px;padding:7px 14px;border:1px solid #c5d0dc;border-radius:8px;cursor:pointer;', h = '';
+    for (i = 0; i < cnt; i++) h += '<button type="button" data-pl="' + i + '" style="' + bs + (i === cur ? 'background:#1f2933;color:#fff;border-color:#1f2933' : 'background:#fff;color:#1f2933') + '">' + (i + 1) + '안</button>';
+    if (cnt < 4) h += '<button type="button" id="plAdd" title="방·문·창·가구를 모두 복사해 새 안을 만듭니다. 방향이나 배치를 바꿔 비교해 보세요" style="' + bs + 'background:#eef4ff;color:#2456c8;border-color:#9db7ea">+ 지금 배치를 복사해 ' + (cnt + 1) + '안 만들기</button>';
+    if (cnt > 1) h += '<button type="button" id="plDel" style="' + bs + 'background:#fff;color:#c0392b">이 안 지우기</button><span style="color:#52606d;font-size:13px">누른 안 기준으로 평면도·3D·물품 목록·인쇄가 함께 바뀝니다.</span>';
+    if (box._h === h) return; box._h = h; box.innerHTML = h;
+    Array.prototype.forEach.call(box.querySelectorAll('[data-pl]'), function (b) { b.onclick = function () { planGo(+b.getAttribute('data-pl')); }; });
+    var a = document.getElementById('plAdd'), dl = document.getElementById('plDel');
+    if (a) a.onclick = planAdd; if (dl) dl.onclick = planDel;
+  }
   function commit() { hist.push(snapshot()); if (hist.length > 80) hist.shift(); }
   function persist() { try { localStorage.setItem(LS, snapshot()); } catch (e) {} }
-  function load(json) { S = norm(JSON.parse(json)); sel = null; multi = []; fixSide(); }
+  function load(json) { S = norm(JSON.parse(json)); planFix(); sel = null; multi = []; fixSide(); }
   // 보조책상은 둥근 끝이 칸막이 안쪽으로 들어가게 쓰는 일이 없으므로, 불러올 때도 붙어 있는 책상의 앉는 쪽으로 맞춘다 (손으로 돌린 것은 그대로)
   function fixSide() { var n = 0; if (typeof autoFace !== 'function' || !S || !S.o) return 0; S.o.forEach(function (o) { if (o.k === 'p' && P[o.id] && /보조책상/.test(P[o.id].cat) && autoFace(o)) n++; }); return n; }
   try { var saved = localStorage.getItem(LS); if (saved) load(saved); } catch (e) {}
@@ -602,7 +632,7 @@ var IMGS = {"26313972":"/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAkGBwgHBgkIBwgKCgkLDRYP
       var a = rect(so), lab = el('text', { x:so.x, y:a.t - 50, 'font-size':gf * 0.9, 'font-weight':700, fill:'#2456c8', stroke:'#fff', 'stroke-width':gf * 0.3, 'paint-order':'stroke', 'text-anchor':'middle' }, svg);
       lab.textContent = fmt(fw(so)) + '×' + fmt(fh(so));
     }
-    renderSel(); posBar(); renderTable(); persist();
+    renderSel(); posBar(); renderTable(); renderTabs(); persist();
     if (v3 && v3.on) v3.build();
   }
 
@@ -627,6 +657,22 @@ var IMGS = {"26313972":"/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAkGBwgHBgkIBwgKCgkLDRYP
     if (N.b - N.t <= S.D) { if (N.t < 0) sy = -N.t; else if (N.b > S.D) sy = S.D - N.b; }
     os.forEach(function (o) { o.x += sx; o.y += sy; });
     draw();
+  }
+  function grpDup() {   // 고른 것 전체를 복제해 옆(자리가 없으면 아래·왼쪽·위)에 놓고, 복제한 쪽을 선택
+    var os = grp(); if (!os.length) return; commit();
+    var B = grpBox(os), w = B.r - B.l, h = B.b - B.t, gap = 100, all = S.o.filter(function (q) { return q.k !== 'door' && q.k !== 'win'; }).map(rect);
+    function free(dx, dy) {
+      var l = B.l + dx, r = B.r + dx, t2 = B.t + dy, b = B.b + dy;
+      if (l < 0 || t2 < 0 || r > S.W || b > S.D) return false;
+      return !all.some(function (a) { return a.l < r - 5 && a.r > l + 5 && a.t < b - 5 && a.b > t2 + 5; });
+    }
+    var cand = [[w + gap, 0], [0, h + gap], [-(w + gap), 0], [0, -(h + gap)]], mv = null, i;
+    for (i = 0; i < cand.length && !mv; i++) if (free(cand[i][0], cand[i][1])) mv = cand[i];
+    var ok = !!mv; if (!mv) mv = [300, 300];
+    var nu = [];
+    os.forEach(function (o) { var c = JSON.parse(JSON.stringify(o)); c.u = uidN++; c.x += mv[0]; c.y += mv[1]; S.o.push(c); nu.push(c.u); });
+    sel = null; multi = nu; draw();
+    toast(ok ? nu.length + '개를 복제해 옆에 놓았습니다. 끌어서 옮기거나 함께 회전으로 방향을 맞추세요' : '빈자리가 없어 겹쳐 놓았습니다. 끌어서 원하는 곳으로 옮기세요');
   }
   function grpDelete() { if (!multi.length) return; commit(); S.o = S.o.filter(function (o) { return multi.indexOf(o.u) < 0; }); multi = []; draw(); }
   svg.addEventListener('pointerdown', function (ev) {
@@ -717,6 +763,7 @@ var IMGS = {"26313972":"/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAkGBwgHBgkIBwgKCgkLDRYP
       var st2 = ev.shiftKey ? 100 : 10, mv2 = { ArrowLeft:[-st2, 0], ArrowRight:[st2, 0], ArrowUp:[0, -st2], ArrowDown:[0, st2] }[ev.key];
       if (mv2) { ev.preventDefault(); commit(); grp().forEach(function (q) { q.x += mv2[0]; q.y += mv2[1]; }); draw(); }
       else if (ev.key === 'r' || ev.key === 'R' || ev.key === 'ㄱ') grpRotate();
+      else if (ev.key === 'd' || ev.key === 'D' || ev.key === 'ㅇ') grpDup();
       else if (ev.key === 'Delete' || ev.key === 'Backspace') { ev.preventDefault(); grpDelete(); }
       else if (ev.key === 'Escape') { multi = []; draw(); }
       return;
@@ -1327,10 +1374,11 @@ var IMGS = {"26313972":"/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAkGBwgHBgkIBwgKCgkLDRYP
   mbar.className = 'noprint';
   mbar.style.cssText = 'position:absolute;display:none;gap:6px;align-items:center;background:#fff;border:1px solid #c5d0dc;border-radius:10px;padding:6px 8px;box-shadow:0 4px 14px rgba(0,0,0,.18);z-index:6;font-size:14px;white-space:nowrap';
   var mbs = 'style="font:inherit;font-weight:700;padding:6px 12px;border:1px solid #c5d0dc;border-radius:8px;background:#fff;cursor:pointer';
-  mbar.innerHTML = '<b id="mCnt" style="color:#2456c8;margin:0 4px"></b><button type="button" id="mRot" ' + mbs + '">함께 회전</button><button type="button" id="mDel" ' + mbs + ';color:#c0392b">삭제</button><button type="button" id="mOff" ' + mbs + '">선택 풀기</button>';
+  mbar.innerHTML = '<b id="mCnt" style="color:#2456c8;margin:0 4px"></b><button type="button" id="mRot" ' + mbs + '">함께 회전</button><button type="button" id="mDup" ' + mbs + '">함께 복제</button><button type="button" id="mDel" ' + mbs + ';color:#c0392b">삭제</button><button type="button" id="mOff" ' + mbs + '">선택 풀기</button>';
   planBox.appendChild(mbar);
   ['pointerdown', 'wheel', 'dblclick'].forEach(function (t) { mbar.addEventListener(t, function (e) { e.stopPropagation(); }); });
   mbar.querySelector('#mRot').onclick = function () { grpRotate(); };
+  mbar.querySelector('#mDup').onclick = function () { grpDup(); };
   mbar.querySelector('#mDel').onclick = function () { grpDelete(); };
   mbar.querySelector('#mOff').onclick = function () { multi = []; draw(); };
   function posMulti() {
@@ -1357,7 +1405,7 @@ var IMGS = {"26313972":"/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAkGBwgHBgkIBwgKCgkLDRYP
   }
   function renderSel() {
     var o = S.o.find(function (x) { return x.u === sel; });
-    selBox.innerHTML = '<div class="selEmpty" id="selHelp" title="누르면 사용 방법이 열립니다">👆 도면에서 가구를 누르면 가구 위에 <b>회전·복제·삭제·다른 모델로 바꾸기·치수 고치기</b> 버튼이 뜹니다.<br>빈 곳에서 마우스로 끌어 <b>여러 개를 한꺼번에 골라 이동·방향 전환</b>이 가능합니다.</div><button class="helpBtn" id="helpBtn2">📖 사용 방법</button>';
+    selBox.innerHTML = '<div class="selEmpty" id="selHelp" title="누르면 사용 방법이 열립니다">👆 도면에서 가구를 누르면 가구 위에 <b>회전·복제·삭제·다른 모델로 바꾸기·치수 고치기</b> 버튼이 뜹니다.<br>빈 곳에서 마우스로 끌어 <b>여러 개를 한꺼번에 골라 이동·방향 전환·복제</b>가 가능합니다.</div><button class="helpBtn" id="helpBtn2">📖 사용 방법</button>';
     document.getElementById('selHelp').onclick = document.getElementById('helpBtn2').onclick = openHelp;
     if (!o) { fbar.style.display = 'none'; return; }
     var focusId = document.activeElement && fbar.contains(document.activeElement) ? document.activeElement.id : '';
@@ -1590,7 +1638,7 @@ var IMGS = {"26313972":"/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAkGBwgHBgkIBwgKCgkLDRYP
   };
   document.getElementById('print').onclick = function () {
     sel = null; fitView(); draw();
-    document.getElementById('pTitle').textContent = S.name || '3D 배치도';
+    document.getElementById('pTitle').textContent = (S.name || '3D 배치도') + (S.alts ? ' (' + (S.cur + 1) + '안)' : '');
     document.getElementById('pMeta').textContent = '실내 ' + fmt(S.W) + ' × ' + fmt(S.D) + ' mm · 가구는 나라장터 쇼핑몰 등록 규격대로 축척에 맞춰 그림 · 단위 mm' + (docText() ? ' · 작업 파일: ' + docText() : '') + ' · 출력 ' + dstr(Date.now()).slice(0, 10);
     var sh = document.getElementById('shot3d');
     var sp = document.getElementById('shotPrint'); sp.innerHTML = ''; sp.className = 'printOnly';
