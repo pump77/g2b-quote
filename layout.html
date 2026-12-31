@@ -854,7 +854,7 @@ var IMGS = {"26313972":"/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAkGBwgHBgkIBwgKCgkLDRYP
   // 벽·섬(마주보기) 위에 "자리 틀"을 놓고, 책상 한 벌(책상+보조책상+서랍+의자)을 차례로 끼워 넣는다.
   function autoLayouts() {
     var W = S.W, D = S.D;
-    var fixed = S.o.filter(function (o) { return o.k !== 'p' || !P[o.id]; });
+    var fixed = S.o.filter(function (o) { return (o.k !== 'p' || !P[o.id]) && !isPartO(o); });   // 파티션은 새 배치에 맞춰 다시 놓으므로 막는 물건으로 치지 않음
     var prods = S.o.filter(function (o) { return o.k === 'p' && P[o.id]; });
     if (!prods.length) return [];
     function nearWall(o) { var r = rect(o), cx = (r.l + r.r) / 2, cy = (r.t + r.b) / 2, ds = [['T', cy], ['R', W - cx], ['B', D - cy], ['L', cx]]; ds.sort(function (a, b) { return a[1] - b[1]; }); return ds[0][0]; }
@@ -1079,7 +1079,7 @@ var IMGS = {"26313972":"/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAkGBwgHBgkIBwgKCgkLDRYP
     el('rect', { x:0, y:0, width:S.W, height:S.D, fill:'#fbfbf9', stroke:'#1f2933', 'stroke-width':110 }, s);
     S.o.forEach(function (o) {
       var ps = L.pos[o.u] || { x:o.x, y:o.y, r:o.r };
-      if (ps.x > S.W || ps.y > S.D) return;
+      if (ps.x > S.W || ps.y > S.D || isPartO(o)) return;   // 파티션은 고른 뒤 새 배치에 맞춰 다시 놓임
       var g = el('g', { transform:'translate(' + ps.x + ',' + ps.y + ') rotate(' + ps.r + ')' }, s), x0 = -o.w / 2, y0 = -o.d / 2, fk = faceKind(o), fill = '#dfe5ea';
       if (o.k === 'door') { el('rect', { x:x0, y:y0, width:o.w, height:o.d, fill:'#fff', stroke:'#8fa3b5', 'stroke-width':20, 'stroke-dasharray':'60 50' }, g); return; }
       if (o.k === 'win') { el('rect', { x:x0, y:y0 - 40, width:o.w, height:o.d + 80, fill:'#8ec5ff' }, g); return; }
@@ -1111,6 +1111,9 @@ var IMGS = {"26313972":"/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAkGBwgHBgkIBwgKCgkLDRYP
       c.onclick = function () {
         commit();
         S.o.forEach(function (o) { var ps = L.pos[o.u]; if (ps) { o.x = ps.x; o.y = ps.y; o.r = ps.r; delete o.mr; } });
+        // 있던 파티션은 예전 자리에 남으면 안 되므로 지우고, 새 배치에 맞춰 다시 놓는다
+        var hadPart = S.o.some(isPartO), oldH = hadPart ? S.o.filter(isPartO)[0].h : 0;
+        if (hadPart) { S.o = S.o.filter(function (o) { return !isPartO(o); }); deskParts(null); S.o.forEach(function (o) { if (isPartO(o)) o.h = oldH; }); }
         sel = null; close(); fitView(); draw();
         toast(L.name + ' 배치를 적용했습니다. 끌어서 다듬으세요' + (L.miss ? ' (못 놓은 ' + L.miss + '개는 방 오른쪽 밖에 있습니다)' : ''));
       };
@@ -1293,11 +1296,19 @@ var IMGS = {"26313972":"/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAkGBwgHBgkIBwgKCgkLDRYP
       });
       return true;
     }
-    S.o.filter(function (q) { return q.k === 'p' && P[q.id] && faceKind(q) === 'desk' && !isAux(q) && (!only || q === only); }).forEach(function (dk) {
+    // 보조책상은 책상 하나에만 딸린 것으로 친다 (책상·보조·책상·보조로 줄지어 붙으면 가운데 보조책상이 양쪽에 다 닿기 때문)
+    var allDk = S.o.filter(function (q) { return q.k === 'p' && P[q.id] && faceKind(q) === 'desk' && !isAux(q); }), own = {}, got = {};
+    S.o.filter(isAux).map(function (q) {
+      var b = rect(q);
+      return { q:q, c:allDk.filter(function (dk) { var R = rect(dk), hor = !(dk.r % 180), gx = Math.max(0, b.l - R.r, R.l - b.r), gy = Math.max(0, b.t - R.b, R.t - b.b); return hor ? (gy === 0 && gx < 60) : (gx === 0 && gy < 60); }) };
+    }).sort(function (a, b) { return a.c.length - b.c.length; }).forEach(function (e) {
+      if (!e.c.length) return; var d = e.c.filter(function (x) { return !got[x.u]; })[0] || e.c[0]; own[e.q.u] = d.u; got[d.u] = 1;
+    });
+    allDk.filter(function (q) { return !only || q === only; }).forEach(function (dk) {
       var R = rect(dk), hor = !(dk.r % 180), mem = [dk];
       var sg = hor ? (dk.r === 0 ? -1 : 1) : (dk.r === 90 ? 1 : -1);      // 뒤쪽(바라보는 쪽) 방향: hor면 y, 아니면 x
       S.o.forEach(function (q) {
-        if (!isAux(q)) return; var b = rect(q);
+        if (!isAux(q) || own[q.u] !== dk.u) return; var b = rect(q);
         var gx = Math.max(0, b.l - R.r, R.l - b.r), gy = Math.max(0, b.t - R.b, R.t - b.b);
         if (hor && gy === 0 && gx < 60) { R.l = Math.min(R.l, b.l); R.r = Math.max(R.r, b.r); mem.push(q); }
         if (!hor && gx === 0 && gy < 60) { R.t = Math.min(R.t, b.t); R.b = Math.max(R.b, b.b); mem.push(q); }
