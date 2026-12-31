@@ -277,7 +277,7 @@
     <li><b>📏 치수 넣기 / 빼기</b>: 평면도의 가구마다 가로·깊이 치수(mm, 파란 숫자)와 벽에서 가구까지, 가구에서 가구까지(책상과 책상 사이 등)의 거리(초록 숫자)가 기본으로 보입니다. 위쪽 <b>치수 빼기</b>를 누르면 숨겨지고, 다시 누르면 나옵니다. 보이는 채로 인쇄하면 인쇄에도 나옵니다.</li>
     <li><b>✨ 자동 배치</b>: 방 크기와 문·창문을 먼저 잡고, 들어갈 가구를 오른쪽 목록에서 모두 눌러 넣은 뒤(자리는 아무 데나) 누르면 배치 샘플이 여러 개 나옵니다. 마음에 드는 것을 누르면 그대로 놓이고, 끌어서 다듬으면 됩니다. 싫으면 <b>↶ 되돌리기</b>.</li>
     <li><b style="color:#0b7a3e">초록 숫자</b>는 선택한 가구와 벽·가구 사이 거리(통로 폭)입니다.</li>
-    <li><b>1안·2안 비교</b>: 평면도 위의 <b>+ 지금 배치를 복사해 2안 만들기</b>를 누르면 방·문·창·가구가 통째로 복사된 2안이 생깁니다. 2안에서 방향이나 배치를 바꿔도 1안은 그대로이고, 다른 안은 <b>방 오른쪽에 나란히</b> 보여서 한 화면에서 비교할 수 있고, 옆에 보이는 안이나 <b>1안·2안</b> 버튼을 누르면 그 안으로 넘어가 고칠 수 있습니다(4안까지). <b>1안이나 2안을 누르면 그 안의 평면도·3D·물품 목록이 함께 바뀌고, 인쇄·PDF도 누른 안의 자료로 나옵니다.</b> (인쇄에 담아 둔 3D 그림은 다른 안으로 넘어가면 비워지므로, 그 안에서 다시 담으세요.) 작업 저장을 하면 모든 안이 함께 저장됩니다.</li>
+    <li><b>1안·2안 비교</b>: 평면도 위의 <b>+ 지금 배치를 복사해 2안 만들기</b>를 누르면 방·문·창·가구가 통째로 복사된 2안이 생깁니다. 2안에서 방향이나 배치를 바꿔도 1안은 그대로이고, <b>1안</b>을 누르면 기본 배치 하나만 보이고, <b>2안</b>을 누르면 2안(왼쪽, 고치는 쪽)과 1안(오른쪽, 보기용)이 <b>나란히</b> 보입니다. 2안에서 <b>자동 배치</b>를 눌러 다른 모양으로 바꿔 보면서 1안과 한 화면에서 비교하세요. 3안은 1·2안과 함께 보입니다(4안까지). 옆에 보이는 안을 누르면 그 안으로 넘어갑니다. <b>1안이나 2안을 누르면 그 안의 평면도·3D·물품 목록이 함께 바뀌고, 인쇄·PDF도 누른 안의 자료로 나옵니다.</b> (인쇄에 담아 둔 3D 그림은 다른 안으로 넘어가면 비워지므로, 그 안에서 다시 담으세요.) 작업 저장을 하면 모든 안이 함께 저장됩니다.</li>
     <li><b>여러 개 한꺼번에</b>: 빈 곳에서 마우스를 끌면 네모가 생기고, 그 안에 걸린 가구가 모두 선택됩니다. 선택된 것 중 하나를 끌면 함께 움직이고, 위에 뜨는 <b>함께 회전</b>을 누르면 묶음 전체가 방향을 바꿉니다. <b>함께 복제</b>를 누르면 고른 것 전체가 옆 빈자리에 하나 더 생기므로, 한 자리를 만들어 놓고 복제 → 이동 → 회전으로 같은 자리를 빠르게 늘릴 수 있습니다. Shift를 누른 채 가구를 누르면 하나씩 더 고르거나 뺄 수 있습니다.</li>
     <li>마우스 휠로 확대·축소, 휠 버튼이나 오른쪽 버튼으로 끌면(또는 스페이스바를 누른 채 끌면) 화면 이동, 빈 곳을 두 번 누르면 원래 크기로 돌아옵니다. 휴대폰·태블릿에서는 손가락으로 끌면 화면이 움직입니다.</li>
   </ul>
@@ -381,7 +381,7 @@ var IMGS = {"26313972":"/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAkGBwgHBgkIBwgKCgkLDRYP
   // ---------- 1안·2안 (방까지 통째로 복사해 두고 비교) : S.alts = 안 목록(지금 보는 칸은 null), S.cur = 지금 보는 안 ----------
   function planFix() { if (!S.alts || !(S.alts.length > 1)) { delete S.alts; delete S.cur; return; } if (!(S.cur >= 0 && S.cur < S.alts.length)) S.cur = 0; S.alts[S.cur] = null; }
   function planShow(d) { var st = norm({ o:JSON.parse(JSON.stringify(d.o)) }); S.W = d.W; S.D = d.D; S.o = st.o; sel = null; multi = []; if (SHOTS && SHOTS.length) { SHOTS.length = 0; renderShots(); } syncRoomInputs(); fitView(); draw(); }
-  function planGo(i) { if (!S.alts || i === S.cur || !S.alts[i]) return; commit(); S.alts[S.cur] = curData(); var d = S.alts[i]; S.alts[i] = null; S.cur = i; planShow(d); }
+  function planGo(i) { if (!S.alts || i === S.cur || !S.alts[i]) return; commit(); S.alts[S.cur] = curData(); var d = S.alts[i]; S.alts[i] = null; S.cur = i; planShow(d); toast(i ? (i + 1) + '안입니다. 옆에 앞의 안이 함께 보이니 자동 배치로 바꿔 가며 비교해 보세요' : '1안(기본)입니다'); }
   function planAdd() {
     commit(); if (!S.alts) { S.alts = [null]; S.cur = 0; }
     if (S.alts.length >= 4) { hist.pop(); toast('안은 4개까지 만들 수 있습니다'); return; }
@@ -435,7 +435,7 @@ var IMGS = {"26313972":"/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAkGBwgHBgkIBwgKCgkLDRYP
   function sideGap() { return Math.max(S.W, S.D) * 0.12 + 500; }
   function fitView() {
     var m = Math.max(S.W, S.D) * 0.09 + 300; VB = { x:-m, y:-m, w:S.W + 2 * m, h:S.D + 2 * m };
-    if (S.alts && !sideOff) S.alts.forEach(function (d) { if (!d) return; VB.w += sideGap() + d.W; VB.h = Math.max(VB.h, d.D + 2 * m); });   // 다른 안도 옆에 나란히 보이게
+    if (S.alts && !sideOff) S.alts.forEach(function (d, i) { if (!d || i > S.cur) return; VB.w += sideGap() + d.W; VB.h = Math.max(VB.h, d.D + 2 * m); });   // 다른 안도 옆에 나란히 보이게
   }
   fitView();
   function el(tag, at, parent) { var e = document.createElementNS(NS, tag); for (var k in at) e.setAttribute(k, at[k]); if (parent) parent.appendChild(e); return e; }
@@ -622,7 +622,7 @@ var IMGS = {"26313972":"/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAkGBwgHBgkIBwgKCgkLDRYP
       var cl = el('text', { x:0, y:ly, 'font-size':lfs, 'font-weight':700, fill:'#1f2933' }, svg); cl.textContent = (S.cur + 1) + '안 (지금 고치는 안)';
       FRONT = null;
       S.alts.forEach(function (d, i) {
-        if (!d) return;
+        if (!d || i > S.cur) return;   // 1안은 혼자, 2안은 1안과 나란히, 3안은 1·2안과 나란히
         var ag = el('g', { 'class':'altPlan', 'data-pl':i, transform:'translate(' + sx + ',0)', style:'cursor:pointer' }, svg);
         el('rect', { x:-120, y:ly - lfs, width:d.W + 240, height:d.D + 120 - ly + lfs, fill:'rgba(0,0,0,0.001)' }, ag);
         el('rect', { x:0, y:0, width:d.W, height:d.D, fill:'#f1f3f5' }, ag);
