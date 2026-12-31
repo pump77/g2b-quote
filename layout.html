@@ -949,13 +949,14 @@ var IMGS = {"26313972":"/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAkGBwgHBgkIBwgKCgkLDRYP
       function rowDep(us, sw) { return us.reduce(function (s, u) { return Math.max(s, usize(u, sw)[1]); }, 0); }
       function rowFits(us, f, a, sw) { return !us.length || fits(box(f, a, a + rowLen(us, sw), 0, rowDep(us, sw)), false); }
       function rowPut(us, f, a, sw) { us.forEach(function (u) { var l = usize(u, sw)[0]; putUnit(u, f, a + l / 2, sw); a += l; }); }
+      var rowsDone = [];   // 벽을 등지고 놓은 책상 줄 (수납장을 자리 옆에 나눠 놓을 때 씀)
       function rowsOnWalls(us, order, sw) {   // 벽마다 들어가는 만큼을 한 줄로 붙여 벽 가운데에
         var rest = us.slice();
         order.forEach(function (wn) {
           var f = FR[wn], n;
           for (n = rest.length; n > 0; n--) {
             var part = rest.slice(0, n), L = rowLen(part, sw), s = slot(f, L, rowDep(part, sw), false, null, null, true);
-            if (s !== null) { rowPut(part, f, s - L / 2, sw); rest = rest.slice(n); break; }
+            if (s !== null) { rowPut(part, f, s - L / 2, sw); if (sw) rowsDone.push({ f:f, a:s - L / 2, b:s + L / 2 }); rest = rest.slice(n); break; }
           }
         });
         rest.forEach(unitMiss);
@@ -990,6 +991,55 @@ var IMGS = {"26313972":"/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAkGBwgHBgkIBwgKCgkLDRYP
           if (!ok) miss.push(o);
         });
       }
+      // 수납장은 되도록 한 벽에 모아서: order 순서로 "전부 들어가는 벽"을 찾고, 없으면 하나씩 나눠 놓음
+      function wallAll(list, order) {
+        if (!list.length) return;
+        var done = order.some(function (wn) {
+          var n0 = placed.length, ks = [], f = FR[wn];
+          var ok = list.every(function (o) { var s = slot(f, o.w, o.d + 300, o.h > 1000); if (s === null) return false; put(o, f, s, o.d / 2, false); ks.push(o.u); placed.push(box(f, s - o.w / 2, s + o.w / 2, 0, o.d + 300)); return true; });
+          if (!ok) { placed.length = n0; ks.forEach(function (k) { delete out[k]; }); }
+          return ok;
+        });
+        if (!done) wallItems(list, order);
+      }
+      // 모양마다 수납장 벽을 다르게(pref). 그 벽에 다 못 놓거나 너무 좁아지면 예전처럼 문 쪽 벽부터(old)
+      // 사무실에서는 수납장을 한 벽에 줄 세우지 않고 각자 자리 옆에 두고 쓴다 →
+      // 책상 줄마다 같은 벽의 한쪽 끝(문에서 먼 쪽)에 몇 개씩 나눠 놓는다. 반대쪽 끝은 자리로 드나드는 길이라 비워 둠.
+      function beside(list) {
+        var rest = list.slice(), dr = doors[0];
+        if (!rowsDone.length) return rest;
+        var cap = Math.max(1, Math.min(3, Math.ceil(rest.length / rowsDone.length)));
+        rowsDone.forEach(function (rw) {
+          var f = rw.f, ends = [[rw.a, -1], [rw.b, 1]], used = 0, ei;
+          function far(e) { var px = f.ox + e[0] * f.sx, py = f.oy + e[0] * f.sy; return dr ? Math.abs(px - dr.x) + Math.abs(py - dr.y) : 0; }
+          ends.sort(function (e1, e2) { return far(e2) - far(e1); });
+          for (ei = 0; ei < ends.length && !used; ei++) {
+            var cur = ends[ei][0], dir = ends[ei][1], i = 0;
+            while (i < rest.length && used < cap) {
+              var o = rest[i], s0 = dir > 0 ? cur : cur - o.w;
+              if (s0 < 0 || s0 + o.w > f.len || !fits(box(f, s0, s0 + o.w, 0, o.d), o.h > 1000)) { i++; continue; }
+              put(o, f, s0 + o.w / 2, o.d / 2, false); placed.push(box(f, s0, s0 + o.w, 0, o.d + 300)); cur += dir * o.w; used++; rest.splice(i, 1);
+            }
+          }
+        });
+        return rest;
+      }
+      // 자리 옆에 못 놓은 나머지는 3개씩 묶어 서로 다른 벽에 띄워 놓는다 (한 벽에 길게 줄 세우지 않음)
+      function clusters(list, order) {
+        var rest = list.slice(), ci = 0;
+        while (rest.length) {
+          var ch = rest.splice(0, 3), L = ch.reduce(function (s, o) { return s + o.w; }, 0), dp = ch.reduce(function (s, o) { return Math.max(s, o.d); }, 0), tall = ch.some(function (o) { return o.h > 1000; });
+          var k = ci % order.length, ord = order.slice(k).concat(order.slice(0, k));
+          var ok = ord.some(function (wn) {
+            var f = FR[wn], s = slot(f, L, dp + 300, tall); if (s === null) return false;
+            var a = s - L / 2; ch.forEach(function (o) { put(o, f, a + o.w / 2, o.d / 2, false); a += o.w; });
+            placed.push(box(f, s - L / 2 - 400, s + L / 2 + 400, 0, dp + 300)); return true;
+          });
+          if (!ok) wallItems(ch, ord);
+          ci++;
+        }
+      }
+      function store(pref, old) { if (v && v.st === 1) wallItems(G.wall, old); else clusters(beside(G.wall), pref); }
       var tblClr = 9999;
       function clrOf(q) {   // 주변이 얼마나 비었나 (벽은 조금 가까워도 괜찮게)
         var m = Math.min(q.l, q.t, W - q.r, D - q.b) + 300;
@@ -1035,15 +1085,15 @@ var IMGS = {"26313972":"/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAkGBwgHBgkIBwgKCgkLDRYP
         var hf = Math.ceil(units.length / 2);
         if (units.length < 2) weak = true;
         rowsOnWalls(units.slice(0, hf), [sideWalls[0], oppWall, sideWalls[1]], true); rowsOnWalls(units.slice(hf), [sideWalls[1], oppWall, sideWalls[0]], true);
-        wallItems(G.wall, [doorWall, oppWall].concat(sideWalls));
+        store([oppWall, doorWall].concat(sideWalls), [doorWall, oppWall].concat(sideWalls));   // 두 줄 사이 안쪽 벽
       } else if (style === 'lform') {    // ㄱ자: 안쪽 벽과 한쪽 옆벽을 등지고
         var lh = Math.ceil(units.length / 2);
         if (units.length < 2) weak = true;
         rowsOnWalls(units.slice(0, lh), [oppWall, sideWalls[1], sideWalls[0]], true); rowsOnWalls(units.slice(lh), [sideWalls[0], sideWalls[1], oppWall], true);
-        wallItems(G.wall, [doorWall, sideWalls[1], oppWall, sideWalls[0]]);
+        store([sideWalls[1], doorWall, oppWall, sideWalls[0]], [doorWall, sideWalls[1], oppWall, sideWalls[0]]);   // 비어 있는 옆벽
       } else if (style === 'oneside') {  // 한쪽 옆벽을 등지고 한 줄로, 반대쪽은 넓게
         rowsOnWalls(units, [sideWalls[1], oppWall, sideWalls[0]], true);
-        wallItems(G.wall, [doorWall, sideWalls[0], oppWall, sideWalls[1]]);
+        store([sideWalls[0], doorWall, oppWall, sideWalls[1]], [doorWall, sideWalls[0], oppWall, sideWalls[1]]);   // 책상 맞은편 옆벽
       } else if (style === 'uform') {    // ㄷ자: 가장 큰 책상은 안쪽 벽, 나머지는 양쪽 벽을 등지고
         var ur = units.slice(1), uh = Math.ceil(ur.length / 2);
         if (units.length < 3) weak = true;
@@ -1052,7 +1102,7 @@ var IMGS = {"26313972":"/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAkGBwgHBgkIBwgKCgkLDRYP
         wallItems(G.wall, [doorWall, oppWall].concat(sideWalls));
       } else if (style === 'window') {   // 창(안쪽 벽)을 등지고 방을 보고 앉기
         var wo = [winWall].concat(['T', 'R', 'B', 'L'].filter(function (x) { return x !== winWall && x !== doorWall; }), [doorWall]);
-        rowsOnWalls(units, wo, true); wallItems(G.wall, wo.slice().reverse());
+        rowsOnWalls(units, wo, true); store(sideWalls.concat([doorWall, winWall]), wo.slice().reverse());   // 옆벽
       } else if (style === 'face') {     // 섬형: 가운데에 모아 서로 마주 보기
         if (units.length < 2 || island(units, v) === null) { weak = true; rowsOnWalls(units, deskOrder, false); }
         wallItems(G.wall, storeOrder);
@@ -1077,12 +1127,12 @@ var IMGS = {"26313972":"/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAkGBwgHBgkIBwgKCgkLDRYP
     var defs = [['window', '안쪽 벽형', '창(안쪽 벽)을 등지고 한 줄로 앉습니다. 의자는 벽 쪽, 책상은 방 쪽'], ['sides', '양쪽 벽형', '양쪽 벽을 등지고 앉아 가운데를 비웁니다'], ['uform', 'ㄷ자형', '가장 큰 책상은 안쪽 벽, 나머지는 양쪽 벽을 등지고 앉습니다'], ['lform', 'ㄱ자형', '안쪽 벽과 한쪽 옆벽을 등지고 앉아 나머지를 넓게 씁니다'], ['oneside', '한쪽 벽형', '한쪽 옆벽을 등지고 한 줄로 앉고 반대쪽을 비웁니다']];   // 섬형(의자가 통로 쪽으로 나오는 배치)은 보통 사무실 기준이 아니라서 샘플에서 뺌. build 의 'head'·'face' 는 남겨 둠
     var seen = {}, res = [];
     function run(df) {
-      var vs = [null], b = null;
+      var vs = [{ st:0 }, { st:1 }], b = null, isl = df[0] === 'face' || df[0] === 'head';   // st 0 = 모양에 맞춘 수납장 벽, 1 = 문 쪽 벽부터
       if (df[0] === 'face' || df[0] === 'head') {   // 섬 방향·위치를 여러 가지로 놓아 보고, 다 들어가면서 회의 탁자 둘레가 가장 넉넉한 것을 고름
         var pf = Dp >= FR[oppWall].len; vs = [];
         [pf, !pf].forEach(function (pp) { [0, 1, 2].forEach(function (cc) { [0, 1].forEach(function (aa) { vs.push({ perp:pp, c:cc, a:aa }); }); }); });
       }
-      vs.forEach(function (vv, vi) { var x = build(df[0], vv); x.sc = -x.miss * 1e6 - (x.weak ? 5e5 : 0) + Math.floor(Math.min(x.clr, 1200) / 300) * 300 - vi * 10; if (!b || x.sc > b.sc) b = x; });
+      vs.forEach(function (vv, vi) { var x = build(df[0], vv); x.sc = -x.miss * 1e6 - (x.weak ? 5e5 : 0) + (isl ? Math.floor(Math.min(x.clr, 1200) / 300) * 300 : 0) - vi * 10; if (!b || x.sc > b.sc) b = x; });
       if (b.weak) return;   // 섬이 안 들어가는 방에서는 이 모양을 보여 주지 않음
       var key = JSON.stringify(b.pos); if (seen[key]) return; seen[key] = 1;
       b.name = df[1]; b.desc = df[2]; res.push(b);
