@@ -277,7 +277,7 @@
     <li><b>📏 치수 넣기 / 빼기</b>: 평면도의 가구마다 가로·깊이 치수(mm, 파란 숫자)와 벽에서 가구까지, 가구에서 가구까지(책상과 책상 사이 등)의 거리(초록 숫자)가 기본으로 보입니다. 위쪽 <b>치수 빼기</b>를 누르면 숨겨지고, 다시 누르면 나옵니다. 보이는 채로 인쇄하면 인쇄에도 나옵니다.</li>
     <li><b>✨ 자동 배치</b>: 방 크기와 문·창문을 먼저 잡고, 들어갈 가구를 오른쪽 목록에서 모두 눌러 넣은 뒤(자리는 아무 데나) 누르면 배치 샘플이 여러 개 나옵니다. 마음에 드는 것을 누르면 그대로 놓이고, 끌어서 다듬으면 됩니다. 싫으면 <b>↶ 되돌리기</b>.</li>
     <li><b style="color:#0b7a3e">초록 숫자</b>는 선택한 가구와 벽·가구 사이 거리(통로 폭)입니다.</li>
-    <li><b>1안·2안 비교</b>: 평면도 위의 <b>+ 지금 배치를 복사해 2안 만들기</b>를 누르면 방·문·창·가구가 통째로 복사된 2안이 생깁니다. 2안에서 방향이나 배치를 바꿔도 1안은 그대로이고, <b>1안·2안</b> 버튼으로 오가며 비교합니다(4안까지). <b>1안이나 2안을 누르면 그 안의 평면도·3D·물품 목록이 함께 바뀌고, 인쇄·PDF도 누른 안의 자료로 나옵니다.</b> (인쇄에 담아 둔 3D 그림은 다른 안으로 넘어가면 비워지므로, 그 안에서 다시 담으세요.) 작업 저장을 하면 모든 안이 함께 저장됩니다.</li>
+    <li><b>1안·2안 비교</b>: 평면도 위의 <b>+ 지금 배치를 복사해 2안 만들기</b>를 누르면 방·문·창·가구가 통째로 복사된 2안이 생깁니다. 2안에서 방향이나 배치를 바꿔도 1안은 그대로이고, 다른 안은 <b>방 오른쪽에 나란히</b> 보여서 한 화면에서 비교할 수 있고, 옆에 보이는 안이나 <b>1안·2안</b> 버튼을 누르면 그 안으로 넘어가 고칠 수 있습니다(4안까지). <b>1안이나 2안을 누르면 그 안의 평면도·3D·물품 목록이 함께 바뀌고, 인쇄·PDF도 누른 안의 자료로 나옵니다.</b> (인쇄에 담아 둔 3D 그림은 다른 안으로 넘어가면 비워지므로, 그 안에서 다시 담으세요.) 작업 저장을 하면 모든 안이 함께 저장됩니다.</li>
     <li><b>여러 개 한꺼번에</b>: 빈 곳에서 마우스를 끌면 네모가 생기고, 그 안에 걸린 가구가 모두 선택됩니다. 선택된 것 중 하나를 끌면 함께 움직이고, 위에 뜨는 <b>함께 회전</b>을 누르면 묶음 전체가 방향을 바꿉니다. <b>함께 복제</b>를 누르면 고른 것 전체가 옆 빈자리에 하나 더 생기므로, 한 자리를 만들어 놓고 복제 → 이동 → 회전으로 같은 자리를 빠르게 늘릴 수 있습니다. Shift를 누른 채 가구를 누르면 하나씩 더 고르거나 뺄 수 있습니다.</li>
     <li>마우스 휠로 확대·축소, 휠 버튼이나 오른쪽 버튼으로 끌면(또는 스페이스바를 누른 채 끌면) 화면 이동, 빈 곳을 두 번 누르면 원래 크기로 돌아옵니다. 휴대폰·태블릿에서는 손가락으로 끌면 화면이 움직입니다.</li>
   </ul>
@@ -365,7 +365,7 @@ var IMGS = {"26313972":"/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAkGBwgHBgkIBwgKCgkLDRYP
   ]};
 
   // ---------- 상태 ----------
-  var S, sel = null, multi = [], uidN = 1, hist = [];
+  var S, sel = null, multi = [], uidN = 1, hist = [], sideOff = false;
   var LS = 'kwchair_layout_v1';
   function norm(st) {
     st.o.forEach(function (o) {
@@ -385,7 +385,7 @@ var IMGS = {"26313972":"/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAkGBwgHBgkIBwgKCgkLDRYP
   function planAdd() {
     commit(); if (!S.alts) { S.alts = [null]; S.cur = 0; }
     if (S.alts.length >= 4) { hist.pop(); toast('안은 4개까지 만들 수 있습니다'); return; }
-    S.alts[S.cur] = curData(); S.alts.push(null); S.cur = S.alts.length - 1; sel = null; multi = []; draw();
+    S.alts[S.cur] = curData(); S.alts.push(null); S.cur = S.alts.length - 1; sel = null; multi = []; fitView(); draw();
     toast('지금 배치를 방까지 통째로 복사해 ' + (S.cur + 1) + '안을 만들었습니다. 여기서 바꿔도 다른 안은 그대로입니다');
   }
   function planDel() {
@@ -432,7 +432,11 @@ var IMGS = {"26313972":"/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAkGBwgHBgkIBwgKCgkLDRYP
   // ---------- 평면도 ----------
   var svg = document.getElementById('plan'), NS = 'http://www.w3.org/2000/svg', FRONT = null;
   var VB = null;  // 화면 보기 범위
-  function fitView() { var m = Math.max(S.W, S.D) * 0.09 + 300; VB = { x:-m, y:-m, w:S.W + 2 * m, h:S.D + 2 * m }; }
+  function sideGap() { return Math.max(S.W, S.D) * 0.12 + 500; }
+  function fitView() {
+    var m = Math.max(S.W, S.D) * 0.09 + 300; VB = { x:-m, y:-m, w:S.W + 2 * m, h:S.D + 2 * m };
+    if (S.alts && !sideOff) S.alts.forEach(function (d) { if (!d) return; VB.w += sideGap() + d.W; VB.h = Math.max(VB.h, d.D + 2 * m); });   // 다른 안도 옆에 나란히 보이게
+  }
   fitView();
   function el(tag, at, parent) { var e = document.createElementNS(NS, tag); for (var k in at) e.setAttribute(k, at[k]); if (parent) parent.appendChild(e); return e; }
   function fmt(n) { return Math.round(n).toLocaleString('ko-KR'); }
@@ -612,6 +616,28 @@ var IMGS = {"26313972":"/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAkGBwgHBgkIBwgKCgkLDRYP
         var t2 = el('text', { transform:'translate(' + (left ? a.l + f2 * 1.1 : a.r - f2 * 0.4) + ',' + o.y + ') rotate(-90)', 'font-size':f2, 'stroke-width':f2 * 0.28 }, dg); t2.textContent = fmt(h2);
       });
     }
+    // 다른 안은 방 오른쪽에 나란히 그린다 (보기만 하는 그림, 누르면 그 안으로 넘어감)
+    if (S.alts && !sideOff) {
+      var sx = S.W + sideGap(), keepF = FRONT, lfs = fs * 1.25, ly = -fs * 2.6 - fs * 1.7;
+      var cl = el('text', { x:0, y:ly, 'font-size':lfs, 'font-weight':700, fill:'#1f2933' }, svg); cl.textContent = (S.cur + 1) + '안 (지금 고치는 안)';
+      FRONT = null;
+      S.alts.forEach(function (d, i) {
+        if (!d) return;
+        var ag = el('g', { 'class':'altPlan', 'data-pl':i, transform:'translate(' + sx + ',0)', style:'cursor:pointer' }, svg);
+        el('rect', { x:-120, y:ly - lfs, width:d.W + 240, height:d.D + 120 - ly + lfs, fill:'rgba(0,0,0,0.001)' }, ag);
+        el('rect', { x:0, y:0, width:d.W, height:d.D, fill:'#f1f3f5' }, ag);
+        el('rect', { x:-60, y:-60, width:d.W + 120, height:d.D + 120, fill:'none', stroke:'#2b3640', 'stroke-width':120 }, ag);
+        var m2 = {}, n2 = 0;
+        d.o.forEach(function (o) { var key = o.k === 'p' ? o.id : (o.k === 'box' ? 'b:' + o.name + ':' + o.w + 'x' + o.d + 'x' + o.h : null); if (key && !(key in m2)) m2[key] = ++n2; });
+        var inner = el('g', { 'pointer-events':'none' }, ag);
+        function lay2(o) { if (o.k === 'win') return 1; if (o.k === 'p' && kindOf(P[o.id].cat) === 'chair') return 6; return 3; }
+        d.o.filter(function (o) { return o.k !== 'p' || P[o.id]; }).sort(function (a, b) { return lay2(a) - lay2(b); }).forEach(function (o) { drawObj(o, inner, m2); });
+        var al = el('text', { x:0, y:ly, 'font-size':lfs, 'font-weight':700, fill:'#2456c8' }, ag); al.textContent = (i + 1) + '안 · 누르면 이 안으로 넘어갑니다';
+        var as = el('text', { x:d.W / 2, y:-fs * 0.9, 'font-size':fs * 0.85, 'font-weight':700, fill:'#c0392b', 'text-anchor':'middle' }, ag); as.textContent = fmt(d.W) + ' × ' + fmt(d.D);
+        sx += d.W + sideGap();
+      });
+      FRONT = keepF;
+    }
     // 여러 개 선택(네모로 끌어서 고른 것) 표시
     if (sel != null) multi = [];
     multi = multi.filter(function (u) { return S.o.some(function (o) { return o.u === u; }); });
@@ -678,6 +704,8 @@ var IMGS = {"26313972":"/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAkGBwgHBgkIBwgKCgkLDRYP
   svg.addEventListener('pointerdown', function (ev) {
     var g = ev.target.closest('.obj'), p = pt(ev);
     function pan() { drag = { pan:true, cx:ev.clientX, cy:ev.clientY, vx:VB.x, vy:VB.y, s:pxmm() }; }
+    var ap = ev.target.closest('.altPlan');
+    if (ap && ev.button === 0 && !spaceDown) { planGo(+ap.getAttribute('data-pl')); return; }   // 옆에 보이는 다른 안을 누르면 그 안으로
     if (ev.button === 1 || ev.button === 2 || spaceDown) { pan(); svg.setPointerCapture(ev.pointerId); return; }
     if (g) {
       var u = +g.getAttribute('data-u'), o = S.o.find(function (x) { return x.u === u; });
@@ -1652,7 +1680,7 @@ var IMGS = {"26313972":"/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAkGBwgHBgkIBwgKCgkLDRYP
     v3.render(); SHOTS.push({ thumb:v3.r.domElement.toDataURL('image/jpeg', 0.8), view:{ az:v3.az, el:v3.el, zoom:v3.zoom, noWall:!!v3.noWall } }); renderShots(); toast(SHOTS.length + '번째 3D 장면을 담았습니다');
   };
   document.getElementById('print').onclick = function () {
-    sel = null; fitView(); draw();
+    sel = null; sideOff = true; fitView(); draw();   // 인쇄는 지금 보는 안만
     document.getElementById('pTitle').textContent = (S.name || '3D 배치도') + (S.alts ? ' (' + (S.cur + 1) + '안)' : '');
     document.getElementById('pMeta').textContent = '실내 ' + fmt(S.W) + ' × ' + fmt(S.D) + ' mm · 가구는 나라장터 쇼핑몰 등록 규격대로 축척에 맞춰 그림 · 단위 mm' + (docText() ? ' · 작업 파일: ' + docText() : '') + ' · 출력 ' + dstr(Date.now()).slice(0, 10);
     var sh = document.getElementById('shot3d');
@@ -1665,6 +1693,7 @@ var IMGS = {"26313972":"/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAkGBwgHBgkIBwgKCgkLDRYP
     } else if (v3 && v3.on) { v3.render(); sh.src = v3.r.domElement.toDataURL('image/png'); sh.style.display = ''; document.getElementById('card3d').classList.remove('noprint'); } else { sh.removeAttribute('src'); sh.style.display = 'none'; document.getElementById('card3d').classList.add('noprint'); }
     setTimeout(function () { window.print(); }, 100);
   };
+  window.addEventListener('afterprint', function () { if (sideOff) { sideOff = false; fitView(); draw(); } });
   function toast(t) { var e = document.getElementById('toast'); e.textContent = t; e.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(function () { e.style.display = 'none'; }, 2200); }
 
   // ---------- 3D ----------
