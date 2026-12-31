@@ -37,12 +37,11 @@
   .roomBox input[type=number] { width:84px; padding:6px 7px; font-size:16px; font-weight:700; border:2px solid #e0a800; border-radius:8px; background:#fff6cc; }
   .roomBox #roomName { width:160px; padding:6px 9px; font-size:15px; border:2px solid #7d9be0; border-radius:8px; background:#fff; }
   .roomBox input:focus { outline:3px solid #ffd24d; border-color:#2456c8; }
-  .menuBox { flex:1; min-width:0; display:grid; grid-template-columns:repeat(6, 150px); gap:6px 8px; justify-content:end; }
+  header { flex-wrap:wrap; }
+  .menuBox { flex:1 1 760px; min-width:0; display:grid; grid-template-columns:repeat(6, minmax(0, 1fr)); gap:6px 8px; }   /* 옆에 760px 이상 남으면 같은 줄, 모자라면 저절로 아랫줄로 */
   .menuBox button { width:100%; height:38px; padding:0 4px; font-size:15px; font-weight:700; text-align:center; white-space:nowrap; overflow:hidden; }
   .menuBox .helpBtn { padding:0 4px; font-size:15px; }
-  @media (max-width:1700px) { .menuBox { grid-template-columns:repeat(6, 128px); } .menuBox button, .menuBox .helpBtn { font-size:14px; } }
-  @media (max-width:1800px) { header { flex-wrap:wrap; } .menuBox { flex-basis:100%; grid-template-columns:repeat(6, minmax(0, 1fr)); } }
-  @media (max-width:760px) { .menuBox { grid-template-columns:repeat(3, minmax(0, 1fr)); } }
+  @media (max-width:760px) { .menuBox { flex-basis:100%; grid-template-columns:repeat(3, minmax(0, 1fr)); } }
   @media (max-width:700px) { .roomBox, .shapeBox { flex-wrap:wrap; width:100%; } }
   .wrap { display:flex; gap:12px; padding:12px; align-items:flex-start; }
   .left { flex:1; min-width:0; }
